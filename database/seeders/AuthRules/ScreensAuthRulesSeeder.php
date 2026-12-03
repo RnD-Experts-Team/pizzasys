@@ -5,7 +5,8 @@ namespace Database\Seeders\AuthRules;
 /**
  * ScreensPizza: stations, their media, LiveKit tokens and usage recording under /{storeId}/,
  * plus the cross-store monitoring report (stores[] in the query).
- * The station list and station tokens are public (station password), not here.
+ * The station list, station tokens (station password) and the station side of the secret
+ * links are public, not here.
  */
 class ScreensAuthRulesSeeder extends AuthRuleSeeder
 {
@@ -23,6 +24,13 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/*/stations/*/media', 'scoped', ['screens user', 'screens manager']],
             ['POST', '/*/tokens/supervisor', 'scoped', ['screens user', 'screens manager']],
             ['POST', '/*/tokens/observer', 'scoped', ['screens manager']],
+            // Station secret links (each station opens from a link bound to one device): seeing
+            // their state, making or replacing one, freeing one for a new device. HQ only, so
+            // unscoped: a store's own staff must never be able to mint a link for another device.
+            // The station side (/station-link/join, /station-link/witness) is public, not here.
+            ['GET', '/station-links', 'none', ['screens manager']],
+            ['POST', '/station-links/*', 'none', ['screens manager']],
+            ['POST', '/station-links/*/reset-device', 'none', ['screens manager']],
             // Managers' browsers report their own Screen Project usage.
             ['POST', '/*/usage/segments', 'scoped', ['screens user', 'screens manager']],
             // Self-service: the signed-in person's own segments (the live "Today" view on the
