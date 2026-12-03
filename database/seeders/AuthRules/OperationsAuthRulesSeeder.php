@@ -7,7 +7,8 @@ namespace Database\Seeders\AuthRules;
  * one store. Every route carries the store CODE as {storeId}; the resolver
  * maps it to stores.id. Reads expose hourly rates and labor cost.
  *
- *   view schedule   — read the week, roster, availability, time off, templates
+ *   view schedule   — read the week, roster, availability, time off, templates,
+ *                     shift presets
  *   manage schedule — everything that writes, including publishing a week,
  *                     clock punches (payroll, via TCP) and Humanity sync
  *
@@ -74,6 +75,11 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/stores/*/schedule-templates/*', 'scoped', self::READ],
             ['POST', '/v1/stores/*/schedule-templates/*', 'scoped', self::WRITE],
             ['DELETE', '/v1/stores/*/schedule-templates/*', 'scoped', self::WRITE],
+
+            // ── Shift presets (a store's own saved shift times) ──────────────
+            ['GET', '/v1/stores/*/shift-presets', 'scoped', self::READ],
+            ['POST', '/v1/stores/*/shift-presets', 'scoped', self::WRITE],
+            ['DELETE', '/v1/stores/*/shift-presets/*', 'scoped', self::WRITE],
 
             // ── Published weeks (local snapshot + screenshot) ────────────────
             ['GET', '/v1/stores/*/published-schedules', 'scoped', self::READ],
