@@ -315,15 +315,18 @@ class AuthRulesSeederTest extends TestCase
 
     public function test_the_drive_thru_and_timed_visits_are_the_drive_thru_permission_only(): void
     {
-        $holder = User::factory()->create();
-        $holder->givePermissionTo('drive thru');
+        // The permission comes through a role held at a store.
+        Role::create(['name' => 'Drive Thru Operator', 'guard_name' => 'web'])->givePermissionTo('drive thru');
+        $holder = $this->userWithStoreRole('Drive Thru Operator', $this->storeA);
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
         $store = ['storeId' => '03795-00001'];
 
-        foreach (['/03795-00001/tokens/drive-thru', '/03795-00001/tokens/visit', '/03795-00001/tokens/visit/12/extend'] as $path) {
-            $this->assertTrue($this->allows($holder, 'Screens', 'POST', $path, $store), "holder: $path");
+        foreach (['/tokens/drive-thru', '/tokens/visit', '/tokens/visit/12/extend'] as $path) {
+            $this->assertTrue($this->allows($holder, 'Screens', 'POST', '/03795-00001' . $path, $store), "holder at A: $path");
+            // Only at the stores where the role is held.
+            $this->assertFalse($this->allows($holder, 'Screens', 'POST', '/03795-00002' . $path, ['storeId' => '03795-00002']), "holder at B: $path");
             // Store managers lose the Drive Thru: it is the permission's alone.
-            $this->assertFalse($this->allows($manager, 'Screens', 'POST', $path, $store), "manager: $path");
+            $this->assertFalse($this->allows($manager, 'Screens', 'POST', '/03795-00001' . $path, $store), "manager: $path");
         }
 
         // Store managers keep their untimed screens.
