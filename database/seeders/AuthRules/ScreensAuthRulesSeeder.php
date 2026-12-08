@@ -37,6 +37,16 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/station-links', 'none', ['screens manager']],
             ['POST', '/station-links/*', 'none', ['screens manager']],
             ['POST', '/station-links/*/reset-device', 'none', ['screens manager']],
+            // The media library across stores (MediaLibraryController): `screens media`, held through
+            // a role AT the store, so a holder can see and send to their stores only. Every store must
+            // pass (store_match_policy all), and each endpoint reads the stores from ONE place only:
+            // it acts on exactly those stores. A chunk names one of its upload's stores in ?store=.
+            ['GET', '/media-library', 'scoped', ['screens media'], 'sources' => ['query' => ['stores']]],
+            ['POST', '/media-library/uploads', 'scoped', ['screens media'], 'sources' => ['body' => ['stores']]],
+            ['POST', '/media-library/uploads/*/chunks/*', 'scoped', ['screens media'], 'sources' => ['query' => ['store']]],
+            ['POST', '/media-library/uploads/*/complete', 'scoped', ['screens media'], 'sources' => ['body' => ['stores']]],
+            ['POST', '/media-library/media/primary', 'scoped', ['screens media'], 'sources' => ['body' => ['stores']]],
+            ['DELETE', '/media-library/media', 'scoped', ['screens media'], 'sources' => ['body' => ['stores']]],
             // Managers' browsers report their own Screen Project usage.
             ['POST', '/*/usage/segments', 'scoped', ['screens user', 'screens manager']],
             // Self-service: the signed-in person's own segments (the live "Today" view on the

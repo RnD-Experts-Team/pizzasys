@@ -66,6 +66,11 @@ class RolesAndPermissionsSeeder extends Seeder
         // kicked. Given to the person DIRECTLY (global), no role: its rules are unscoped.
         // Without it nobody gets the Drive Thru. Added 2026-12-08.
         'drive thru',
+        // The Screen Project media library ACROSS stores: one image or video sent to many stores
+        // at once (the server copies it to each), made primary there, and every station's media
+        // at those stores seen and controlled. Store-scoped (its rules are scoped): a holder works
+        // at the stores where a role grants it; the head holds the role globally too. Added 2026-12-08.
+        'screens media',
         'mos',
         'inventory handling',
 
@@ -105,6 +110,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'Employee Obsession' => ['employee obsession'],
         'Inventory Handler' => ['inventory handling'],
         'Screens User' => ['screens user'],
+        // Assign it for each store the person sends media to (or globally for the head).
+        'Screens Media' => ['screens media'],
         'Cleaning Specialist' => ['cleaning specialist'],
         'Dough and Sauce' => ['dough and sauce', 'reports view', 'data entry', 'inventory handling'],
         'Scheduling Handler' => ['view schedule', 'manage schedule', 'manage skills'],

@@ -330,6 +330,43 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allows($manager, 'Screens', 'POST', '/03795-00001/tokens/supervisor', $store));
     }
 
+    public function test_the_media_library_across_stores_is_screens_media_at_every_store_named(): void
+    {
+        $holder = $this->userWithStoreRole('Screens Media', $this->storeA);
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Screens Media', $this->storeA);
+        $head->storeRoles()->attach(Role::findByName('Screens Media')->id, ['store_id' => $this->storeB->id, 'is_active' => true]);
+        $head->assignRole('Screens Media');
+
+        $a = ['03795-00001'];
+        $ab = ['03795-00001', '03795-00002'];
+        $calls = fn (array $stores) => [
+            ['GET', '/media-library', ['query' => ['stores' => $stores]]],
+            ['POST', '/media-library/uploads', ['body' => ['stores' => $stores]]],
+            ['POST', '/media-library/uploads/9b2f6a52-3c1e-4c55-9a1d-2f0f1c7e8a10/complete', ['body' => ['stores' => $stores]]],
+            ['POST', '/media-library/media/primary', ['body' => ['stores' => $stores]]],
+            ['DELETE', '/media-library/media', ['body' => ['stores' => $stores]]],
+        ];
+
+        foreach ($calls($a) as [$method, $path, $ctx]) {
+            $this->assertTrue($this->allowsWith($holder, $method, $path, $ctx, 'Screens'), "holder at A: $method $path");
+            $this->assertFalse($this->allowsWith($manager, $method, $path, $ctx, 'Screens'), "store manager: $method $path");
+            $this->assertFalse($this->allowsWith($holder, $method, $path, [], 'Screens'), "no store: $method $path");
+        }
+        foreach ($calls($ab) as [$method, $path, $ctx]) {
+            // One store the holder lacks refuses the whole request.
+            $this->assertFalse($this->allowsWith($holder, $method, $path, $ctx, 'Screens'), "holder at A+B: $method $path");
+            $this->assertTrue($this->allowsWith($head, $method, $path, $ctx, 'Screens'), "head at A+B: $method $path");
+        }
+
+        // A store named anywhere but the endpoint's own field does not count.
+        $this->assertFalse($this->allowsWith($holder, 'GET', '/media-library', ['header' => ['X-Store-Id' => '03795-00001']], 'Screens'));
+
+        $chunk = '/media-library/uploads/9b2f6a52-3c1e-4c55-9a1d-2f0f1c7e8a10/chunks/3';
+        $this->assertTrue($this->allowsWith($holder, 'POST', $chunk, ['query' => ['store' => '03795-00001']], 'Screens'));
+        $this->assertFalse($this->allowsWith($holder, 'POST', $chunk, ['query' => ['store' => '03795-00002']], 'Screens'));
+    }
+
     public function test_employee_tokens_match_no_rule(): void
     {
         $employee = Employee::create(['id' => 501, 'first_name' => 'Sam', 'last_name' => 'Lee', 'active' => true, 'password' => 'secret']);
