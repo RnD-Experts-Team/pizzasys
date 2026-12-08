@@ -1,0 +1,374 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuthRule;
+use App\Models\Employee;
+use App\Models\Store;
+use App\Models\User;
+use App\Services\V1\Auth\AuthorizationResolver;
+use Database\Seeders\AuthRulesSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AuthRulesSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Store $storeA;
+    private Store $storeB;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The resolver caches through the redis store explicitly.
+        config(['cache.stores.redis' => ['driver' => 'array']]);
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->seed(AuthRulesSeeder::class);
+
+        $this->storeA = Store::create(['store_id' => '03795-00001', 'name' => 'Store A', 'is_active' => true]);
+        $this->storeB = Store::create(['store_id' => '03795-00002', 'name' => 'Store B', 'is_active' => true]);
+    }
+
+    public function test_seeding_again_changes_nothing(): void
+    {
+        $before = AuthRule::orderBy('id')->get(['id', 'permissions_any', 'store_scope_mode', 'is_active'])->toArray();
+
+        $this->seed(AuthRulesSeeder::class);
+
+        $this->assertSame($before, AuthRule::orderBy('id')->get(['id', 'permissions_any', 'store_scope_mode', 'is_active'])->toArray());
+    }
+
+    public function test_duplicate_rows_for_one_route_are_deactivated_not_deleted(): void
+    {
+        AuthRule::create(['service' => 'QA', 'method' => 'PATCH', 'path_dsl' => '/custom-reports/*', 'permissions_any' => ['qa audit'], 'store_scope_mode' => 'scoped']);
+
+        $this->seed(AuthRulesSeeder::class);
+
+        $rows = AuthRule::where('service', 'QA')->where('method', 'PATCH')->where('path_dsl', '/custom-reports/*')->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame(1, $rows->where('is_active', true)->count());
+        $this->assertSame(['qa admin'], $rows->firstWhere('is_active', true)->permissions_any);
+    }
+
+    public function test_store_manager_runs_the_schedule_of_their_own_store_only(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+
+        $this->assertTrue($this->allows($manager, 'Operations', 'GET', '/v1/stores/03795-00001/schedule/week', ['storeId' => '03795-00001']));
+        $this->assertTrue($this->allows($manager, 'Operations', 'POST', '/v1/stores/03795-00001/employees/7/clock-in', ['storeId' => '03795-00001']));
+        $this->assertFalse($this->allows($manager, 'Operations', 'GET', '/v1/stores/03795-00002/schedule/week', ['storeId' => '03795-00002']));
+    }
+
+    public function test_skills_are_rated_by_store_managers_and_seen_by_hiring(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $head->assignRole('Scheduling Handler');
+        $atA = ['storeId' => '03795-00001'];
+
+        $this->assertTrue($this->allows($manager, 'Operations', 'POST', '/v1/stores/03795-00001/employees/7/skills/3', $atA));
+        $this->assertFalse($this->allows($manager, 'Operations', 'POST', '/v1/stores/03795-00002/employees/7/skills/3', ['storeId' => '03795-00002']));
+
+        // Hiring sees an employee's skills but cannot change them.
+        $this->assertTrue($this->allows($hiring, 'Operations', 'GET', '/v1/stores/03795-00001/employees/7/skills', $atA));
+        $this->assertTrue($this->allowsWith($hiring, 'GET', '/v1/skills/overview', ['query' => ['storeIds' => ['03795-00001']]], 'Operations'));
+        $this->assertFalse($this->allowsWith($hiring, 'GET', '/v1/skills/overview', ['query' => ['storeIds' => ['03795-00001', '03795-00002']]], 'Operations'));
+        $this->assertFalse($this->allowsWith($hiring, 'GET', '/v1/skills/overview', [], 'Operations'), 'no store = every store, the head only');
+        $this->assertFalse($this->allows($hiring, 'Operations', 'POST', '/v1/stores/03795-00001/employees/7/skills/3', $atA));
+
+        // The list itself is the head's: `manage skills` held globally.
+        $this->assertTrue($this->allows($manager, 'Operations', 'GET', '/v1/skills'));
+        $this->assertFalse($this->allows($manager, 'Operations', 'POST', '/v1/skills'));
+        $this->assertTrue($this->allows($head, 'Operations', 'POST', '/v1/skills'));
+        $this->assertTrue($this->allows($head, 'Operations', 'DELETE', '/v1/skills/3'));
+    }
+
+    public function test_call_offs_and_covers_are_the_managers_and_the_reasons_list_is_the_heads(): void
+    {
+        // Scheduling is its own role: held per store by the worker, and also
+        // globally by the head.
+        $manager = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $head->assignRole('Scheduling Handler');
+        $atA = ['storeId' => '03795-00001'];
+        $atB = ['storeId' => '03795-00002'];
+
+        // Call off, undo and cover: whoever manages the schedule, at their stores.
+        foreach ([['POST', 'call-off'], ['DELETE', 'call-off'], ['POST', 'cover']] as [$method, $action]) {
+            $path = "/v1/stores/03795-00001/shift-assignments/12/{$action}";
+
+            $this->assertTrue($this->allows($manager, 'Operations', $method, $path, $atA), "{$method} {$action}");
+            $this->assertFalse($this->allows($manager, 'Operations', $method, "/v1/stores/03795-00002/shift-assignments/12/{$action}", $atB), "{$method} {$action} at another store");
+            $this->assertFalse($this->allows($hiring, 'Operations', $method, $path, $atA), "{$method} {$action} by hiring");
+        }
+
+        // Reading the list needs the store in ?stores=; the head may ask with none.
+        $list = fn ($actor, array $stores) => $this->allowsWith($actor, 'GET', '/v1/absence-reasons', ['query' => ['stores' => $stores]], 'Operations');
+
+        $this->assertTrue($list($manager, ['03795-00001']));
+        $this->assertFalse($list($manager, ['03795-00002']));
+        $this->assertFalse($list($manager, []), 'no store: a global holder only');
+        $this->assertFalse($list($hiring, ['03795-00001']));
+        $this->assertTrue($list($head, []));
+
+        // Changing the list is unscoped (`none`): the head only.
+        foreach ([['POST', '/v1/absence-reasons'], ['POST', '/v1/absence-reasons/3']] as [$method, $path]) {
+            $this->assertFalse($this->allows($manager, 'Operations', $method, $path), "{$method} {$path} by a manager");
+            $this->assertFalse($this->allowsWith($manager, $method, $path, ['query' => ['stores' => ['03795-00001']]], 'Operations'), "{$method} {$path} by a manager with a store");
+            $this->assertTrue($this->allows($head, 'Operations', $method, $path), "{$method} {$path} by the head");
+        }
+    }
+
+    public function test_locked_maintenance_notes_are_mos_only(): void
+    {
+        $mos = $this->userWithStoreRole('MOS', $this->storeA);
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $path = ['store' => $this->storeA->id];
+
+        $this->assertTrue($this->allows($mos, 'Maintenance', 'GET', "/stores/{$this->storeA->id}/tickets/5/notes/all", $path));
+        $this->assertTrue($this->allows($manager, 'Maintenance', 'GET', "/stores/{$this->storeA->id}/tickets/5/notes", $path));
+        $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', "/stores/{$this->storeA->id}/tickets/5/notes/all", $path));
+    }
+
+    public function test_announcements_are_a_global_permission_and_the_feed_is_open(): void
+    {
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('manage announcements');
+        $plain = User::factory()->create();
+
+        $this->assertTrue($this->allows($admin, 'Notifications', 'POST', '/announcements'));
+        $this->assertFalse($this->allows($plain, 'Notifications', 'POST', '/announcements'));
+        $this->assertTrue($this->allows($plain, 'Notifications', 'GET', '/announcements/visible'));
+    }
+
+    public function test_toolbox_leaves_tickets_to_toolbox_but_gates_the_queue_and_catalog(): void
+    {
+        $plain = User::factory()->create();
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $queue = ['storeId' => '03795-00001'];
+
+        $this->assertTrue($this->allows($plain, 'Toolbox', 'GET', '/v1/tickets'));
+        $this->assertTrue($this->allows($plain, 'Toolbox', 'POST', '/v1/stores/03795-00001/tickets/9/responses', $queue));
+        $this->assertFalse($this->allows($plain, 'Toolbox', 'GET', '/v1/stores/03795-00001/tickets', $queue));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/stores/03795-00001/tickets', $queue));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/stores/03795-00001/workbook-folders', $queue));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'POST', '/v1/stores/03795-00002/workbook-folders', ['storeId' => '03795-00002']));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'POST', '/v1/ticket-levels'));
+    }
+
+    public function test_calendar_tasks_are_created_only_by_the_calendar_tasks_role(): void
+    {
+        $specialist = User::factory()->create();
+        $specialist->assignRole('Calendar Tasks');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $atA = ['body' => ['stores' => ['03795-00001']]];
+
+        // Creating a task: the role held globally, never a store manager.
+        $this->assertTrue($this->allowsWith($specialist, 'POST', '/v1/calendar/tasks', $atA, 'Toolbox'));
+        $this->assertTrue($this->allowsWith($specialist, 'POST', '/v1/calendar/tasks', [], 'Toolbox'), 'people / private / public: no stores');
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/v1/calendar/tasks', $atA, 'Toolbox'));
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/v1/calendar/tasks', [], 'Toolbox'));
+        $this->assertTrue($this->allows($specialist, 'Toolbox', 'GET', '/v1/calendar/people'));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'GET', '/v1/calendar/people'));
+
+        // The role given for a store only does not count: the check is global.
+        $atStoreOnly = $this->userWithStoreRole('Calendar Tasks', $this->storeA);
+        $this->assertFalse($this->allowsWith($atStoreOnly, 'POST', '/v1/calendar/tasks', $atA, 'Toolbox'));
+
+        // Events, reminders and the task steps stay open to everyone.
+        $this->assertTrue($this->allowsWith($manager, 'POST', '/v1/calendar/events', $atA, 'Toolbox'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/calendar/tasks/12/start'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/calendar/events/12/cancel'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/calendar/reminders'));
+
+        // The feed: the manager's own stores; the specialists by role.
+        $this->assertTrue($this->allowsWith($manager, 'GET', '/v1/calendar/feed', ['query' => ['stores' => '03795-00001']], 'Toolbox'));
+        $this->assertFalse($this->allowsWith($manager, 'GET', '/v1/calendar/feed', ['query' => ['stores' => '03795-00001,03795-00002']], 'Toolbox'));
+        $this->assertTrue($this->allowsWith($specialist, 'GET', '/v1/calendar/feed', ['query' => ['stores' => '03795-00001,03795-00002']], 'Toolbox'));
+    }
+
+    public function test_calendar_feeds_store_staff_their_stores_specialists_their_own_layer_everywhere(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $plain = User::factory()->create();
+        $own = ['query' => ['stores' => '03795-00001']];
+        $both = ['query' => ['stores' => '03795-00001,03795-00002']];
+
+        // service => feed path, and a specialist role (held globally) that sees it in every store
+        $feeds = [
+            'Inventory' => ['/inventory/calendar/feed', 'Inventory Handler'],
+            'QA' => ['/cleaning/calendar/feed', 'Cleaning Specialist'],
+            'Maintenance' => ['/calendar/feed', 'MOS'],
+            'Hiring' => ['/v1/calendar/feed', 'Hiring Specialist'],
+            'Operations' => ['/v1/calendar/feed', 'Scheduling Handler'],
+            'Data' => ['/calendar/feed', 'Upper MGMT'],
+            'Toolbox' => ['/v1/calendar/feed', 'Calendar Tasks'],
+        ];
+
+        foreach ($feeds as $service => [$path, $role]) {
+            $this->assertTrue($this->allowsWith($manager, 'GET', $path, $own, $service), "$service: a manager, own store");
+            $this->assertFalse($this->allowsWith($manager, 'GET', $path, $both, $service), "$service: a manager, another store too");
+            $this->assertFalse($this->allowsWith($plain, 'GET', $path, $own, $service), "$service: no role at all");
+
+            $specialist = User::factory()->create();
+            $specialist->assignRole($role);
+            $this->assertTrue($this->allowsWith($specialist, 'GET', $path, $both, $service), "$service: $role, every store");
+
+            // ... and no other layer: the role opens its own feed only.
+            foreach ($feeds as $other => [$otherPath, $otherRole]) {
+                if ($otherRole !== $role) {
+                    $this->assertFalse($this->allowsWith($specialist, 'GET', $otherPath, $own, $other), "$role must not see $other");
+                }
+            }
+
+            // Given for a store only, the role is that store's.
+            $atA = $this->userWithStoreRole($role, $this->storeA);
+            $this->assertFalse($this->allowsWith($atA, 'GET', $path, $both, $service), "$service: $role for store A only");
+        }
+
+        // Announcements are everyone's.
+        $this->assertTrue($this->allowsWith($plain, 'GET', '/announcements/calendar/feed', $both, 'Notifications'));
+    }
+
+    public function test_global_dough_and_sauce_specialist_passes_scoped_dough_routes(): void
+    {
+        $specialist = User::factory()->create();
+        $specialist->assignRole('Dough and Sauce');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+
+        $this->assertTrue($this->allows($specialist, 'QA', 'GET', '/stores/03795-00002/dough-sauce/week', ['store_id' => '03795-00002']));
+        $this->assertTrue($this->allows($specialist, 'Inventory', 'GET', '/inventory/counts'));
+        $this->assertFalse($this->allows($manager, 'Inventory', 'GET', '/inventory/counts'));
+    }
+
+    public function test_dough_and_sauce_needs_the_dough_and_sauce_permission(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $worker = $this->userWithStoreRole('Dough and Sauce', $this->storeA);
+        $atA = ['store_id' => '03795-00001'];
+
+        // A Store Manager's `reports view` no longer opens any dough & sauce route.
+        $this->assertFalse($this->allows($manager, 'QA', 'GET', '/stores/03795-00001/dough-sauce/plan', $atA));
+        $this->assertFalse($this->allows($manager, 'Data', 'GET', '/stores/03795-00001/dough-sauce/daily-plan', $atA));
+        $this->assertFalse($this->allows($manager, 'Inventory', 'GET', '/inventory/stores/03795-00001/counts', $atA));
+
+        // A worker holding the role at the store passes there, and only there.
+        $this->assertTrue($this->allows($worker, 'QA', 'GET', '/stores/03795-00001/dough-sauce/plan', $atA));
+        $this->assertTrue($this->allows($worker, 'Inventory', 'GET', '/inventory/stores/03795-00001/counts', $atA));
+        $this->assertFalse($this->allows($worker, 'QA', 'GET', '/stores/03795-00002/dough-sauce/plan', ['store_id' => '03795-00002']));
+    }
+
+    public function test_all_stores_daily_plans_needs_every_listed_store(): void
+    {
+        $specialist = User::factory()->create();
+        $specialist->assignRole('Dough and Sauce');
+        $worker = $this->userWithStoreRole('Dough and Sauce', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Specialist', $this->storeA);
+
+        $onlyA = ['query' => ['store_ids' => '03795-00001']];
+        $both = ['query' => ['store_ids' => '03795-00001,03795-00002']];
+
+        $this->assertTrue($this->allowsWith($specialist, 'GET', '/dough-sauce/daily-plans', $both, 'Data'));
+        $this->assertTrue($this->allowsWith($worker, 'GET', '/dough-sauce/daily-plans', $onlyA, 'Data'));
+        $this->assertFalse($this->allowsWith($worker, 'GET', '/dough-sauce/daily-plans', $both, 'Data'));
+        $this->assertFalse($this->allowsWith($hiring, 'GET', '/dough-sauce/daily-plans', $onlyA, 'Data'));
+        $this->assertFalse(
+            $this->allowsWith($worker, 'GET', '/dough-sauce/daily-plans', ['header' => ['X-Store-Id' => '03795-00001']], 'Data'),
+            'the endpoint filters on store_ids only, so a store named elsewhere does not count',
+        );
+    }
+
+    public function test_ticket_lists_read_the_store_only_from_stores_and_every_store_is_the_mos_heads(): void
+    {
+        // A store manager who also holds the role globally, as some do on testing.
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $manager->assignRole('Store Manager');
+        // The MOS head: the role at the store AND globally.
+        $head = $this->userWithStoreRole('MOS', $this->storeA);
+        $head->assignRole('MOS');
+
+        $own = ['query' => ['stores' => ['03795-00001']]];
+        $other = ['query' => ['stores' => ['03795-00002']]];
+
+        $this->assertTrue($this->allowsWith($manager, 'GET', '/tickets', $own));
+        $this->assertFalse($this->allowsWith($manager, 'GET', '/tickets', $other));
+        $this->assertFalse($this->allowsWith($manager, 'GET', '/tickets', []), 'a global role is not every store');
+        $this->assertFalse(
+            $this->allowsWith($manager, 'GET', '/tickets', ['header' => ['X-Store-Id' => '03795-00001']]),
+            'a store named outside stores[] does not count: the list filters on stores[] only',
+        );
+        $this->assertFalse($this->allowsWith($manager, 'GET', '/tickets/analytics', []));
+        $this->assertFalse($this->allowsWith($manager, 'GET', '/tickets/5/issues', ['header' => ['X-Store-Id' => '03795-00001']]));
+        $this->assertTrue($this->allowsWith($manager, 'GET', '/tickets/5/issues', ['query' => ['store_id' => '03795-00001']]));
+
+        $this->assertTrue($this->allowsWith($head, 'GET', '/tickets', []));
+        $this->assertTrue($this->allowsWith($head, 'GET', '/tickets/analytics', []));
+    }
+
+    public function test_the_drive_thru_and_timed_visits_are_the_drive_thru_permission_only(): void
+    {
+        $holder = User::factory()->create();
+        $holder->givePermissionTo('drive thru');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $store = ['storeId' => '03795-00001'];
+
+        foreach (['/03795-00001/tokens/drive-thru', '/03795-00001/tokens/visit', '/03795-00001/tokens/visit/12/extend'] as $path) {
+            $this->assertTrue($this->allows($holder, 'Screens', 'POST', $path, $store), "holder: $path");
+            // Store managers lose the Drive Thru: it is the permission's alone.
+            $this->assertFalse($this->allows($manager, 'Screens', 'POST', $path, $store), "manager: $path");
+        }
+
+        // Store managers keep their untimed screens.
+        $this->assertTrue($this->allows($manager, 'Screens', 'POST', '/03795-00001/tokens/supervisor', $store));
+    }
+
+    public function test_employee_tokens_match_no_rule(): void
+    {
+        $employee = Employee::create(['id' => 501, 'first_name' => 'Sam', 'last_name' => 'Lee', 'active' => true, 'password' => 'secret']);
+
+        $this->assertFalse($this->allows($employee, 'Toolbox', 'GET', '/v1/tickets'));
+        $this->assertFalse($this->allows($employee, 'Operations', 'GET', '/v1/health'));
+    }
+
+    private function userWithStoreRole(string $role, Store $store): User
+    {
+        $user = User::factory()->create();
+        $user->storeRoles()->attach(Role::findByName($role)->id, ['store_id' => $store->id, 'is_active' => true]);
+
+        return $user;
+    }
+
+    /**
+     * A request (Maintenance unless said otherwise) with the store context as
+     * the middleware sends it: any of path / query / body / header.
+     */
+    private function allowsWith(Model $actor, string $method, string $path, array $context, string $service = 'Maintenance'): bool
+    {
+        [$authorized] = app(AuthorizationResolver::class)->check(
+            $service, $method, $path, null, [], [], [],
+            $context + ['path' => [], 'query' => [], 'body' => [], 'header' => []],
+            $actor
+        );
+
+        return $authorized;
+    }
+
+    private function allows(Model $actor, string $service, string $method, string $path, array $pathParams = []): bool
+    {
+        [$authorized] = app(AuthorizationResolver::class)->check(
+            $service, $method, $path, null, [], [], [],
+            ['path' => $pathParams, 'query' => [], 'body' => [], 'header' => []],
+            $actor
+        );
+
+        return $authorized;
+    }
+}

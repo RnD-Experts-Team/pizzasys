@@ -5,51 +5,48 @@ namespace App\Services\V1\Users;
 use App\Models\UserRoleStore;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 use App\Services\AuthEvents\AuthEventFactory;
 use App\Services\AuthEvents\AuthOutboxService;
-use App\Jobs\PublishAuthOutboxEventJob;
+use App\Jobs\PublishOutboxEventJob;
 
 class UserRoleStoreService
 {
-    /**
-     * Record event to outbox and dispatch publish job AFTER COMMIT.
-     */
     private function recordEvent(string $subject, array $data, ?Request $request = null): void
     {
         $factory = app(AuthEventFactory::class);
-        $outbox  = app(AuthOutboxService::class);
+        $outbox = app(AuthOutboxService::class);
 
         $envelope = $factory->make($subject, $data, $request);
         $row = $outbox->record($subject, $envelope);
 
-        DB::afterCommit(fn() => PublishAuthOutboxEventJob::dispatch($row->id));
+        PublishOutboxEventJob::dispatch($row->id);
     }
 
-    /**
-     * Assign (create) a user-role-store relationship.
-     * Event: auth.v1.assignment.user_role_store.assigned
-     */
     public function assignUserRoleStore(array $data, ?Request $request = null): UserRoleStore
     {
         return DB::transaction(function () use ($data, $request) {
 
             $assignment = UserRoleStore::create([
-                'user_id' => $data['user_id'],
-                'role_id' => $data['role_id'],
-                'store_id' => $data['store_id'],
+                'user_id' => (int) $data['user_id'],
+                'role_id' => (int) $data['role_id'],
+                'store_id' => (int) $data['store_id'],
                 'metadata' => $data['metadata'] ?? null,
                 'is_active' => $data['is_active'] ?? true,
             ]);
-
+            $role = $assignment->role;
+            $store = $assignment->store;
             $this->recordEvent('auth.v1.assignment.user_role_store.assigned', [
                 'assignment' => [
                     'id' => $assignment->id,
-                    'user_id' => $assignment->user_id,
-                    'role_id' => $assignment->role_id,
-                    'store_id' => $assignment->store_id,
+                    'user_id' => (int) $assignment->user_id,
+                    'role_id' => (int) $assignment->role_id,
+                    'store_id' => (int) $assignment->store_id,
                     'metadata' => $assignment->metadata,
                     'is_active' => (bool) $assignment->is_active,
+                    'role_name' => $role?->name,
+                    'store_lc_id' => $store?->store_id,
                     'created_at' => optional($assignment->created_at)?->toIso8601String(),
                     'updated_at' => optional($assignment->updated_at)?->toIso8601String(),
                 ],
@@ -59,15 +56,10 @@ class UserRoleStoreService
         });
     }
 
-    /**
-     * Remove (delete) a user-role-store relationship.
-     * Event: auth.v1.assignment.user_role_store.removed
-     */
-    public function removeUserRoleStore(int $userId, int $roleId, string $storeId, ?Request $request = null): bool
+    public function removeUserRoleStore(int $userId, int $roleId, int $storeId, ?Request $request = null): bool
     {
         return DB::transaction(function () use ($userId, $roleId, $storeId, $request) {
 
-            // Grab assignment id (optional) before delete for better traceability
             $assignment = UserRoleStore::where('user_id', $userId)
                 ->where('role_id', $roleId)
                 ->where('store_id', $storeId)
@@ -92,11 +84,7 @@ class UserRoleStoreService
         });
     }
 
-    /**
-     * Toggle is_active for an assignment.
-     * Event: auth.v1.assignment.user_role_store.toggled
-     */
-    public function toggleUserRoleStore(int $userId, int $roleId, string $storeId, ?Request $request = null): bool
+    public function toggleUserRoleStore(int $userId, int $roleId, int $storeId, ?Request $request = null): bool
     {
         return DB::transaction(function () use ($userId, $roleId, $storeId, $request) {
 
@@ -110,7 +98,7 @@ class UserRoleStoreService
             }
 
             $before = (bool) $assignment->is_active;
-            $after  = !$before;
+            $after = !$before;
 
             $assignment->update(['is_active' => $after]);
 
@@ -128,10 +116,58 @@ class UserRoleStoreService
         });
     }
 
-    public function getUserRoleStoreAssignments(int $userId, string $storeId = null)
+    /**
+     * Applies a user's store-access changes in one transaction: every op lands,
+     * each recording the same event its own endpoint records, or none does.
+     * The first op that cannot apply throws a ValidationException on `ops.N`.
+     *
+     * On `toggle`, `is_active` (optional) is the state the row must end in, so a
+     * change computed from a stale screen fails instead of flipping it back.
+     */
+    public function applyUserRoleStoreOps(int $userId, array $ops, ?Request $request = null)
     {
-        $query = UserRoleStore::where('user_id', $userId)
-            ->with(['role', 'store']);
+        DB::transaction(function () use ($userId, $ops, $request) {
+            foreach (array_values($ops) as $i => $op) {
+                $roleId = (int) $op['role_id'];
+                $storeId = (int) $op['store_id'];
+
+                $current = UserRoleStore::where('user_id', $userId)
+                    ->where('role_id', $roleId)
+                    ->where('store_id', $storeId)
+                    ->first();
+
+                $error = match (true) {
+                    $op['op'] === 'assign' && $current !== null => 'This role is already assigned at this store.',
+                    $op['op'] !== 'assign' && $current === null => 'Assignment not found.',
+                    $op['op'] === 'toggle' && isset($op['is_active']) && (bool) $op['is_active'] === (bool) $current->is_active
+                        => 'The assignment is already ' . ($current->is_active ? 'active' : 'inactive') . '.',
+                    default => null,
+                };
+
+                if ($error !== null) {
+                    throw ValidationException::withMessages(["ops.$i" => $error]);
+                }
+
+                match ($op['op']) {
+                    'assign' => $this->assignUserRoleStore([
+                        'user_id' => $userId,
+                        'role_id' => $roleId,
+                        'store_id' => $storeId,
+                        'metadata' => $op['metadata'] ?? null,
+                        'is_active' => $op['is_active'] ?? true,
+                    ], $request),
+                    'toggle' => $this->toggleUserRoleStore($userId, $roleId, $storeId, $request),
+                    'remove' => $this->removeUserRoleStore($userId, $roleId, $storeId, $request),
+                };
+            }
+        });
+
+        return $this->getUserRoleStoreAssignments($userId);
+    }
+
+    public function getUserRoleStoreAssignments(int $userId, int $storeId = null)
+    {
+        $query = UserRoleStore::where('user_id', $userId)->with(['role', 'store']);
 
         if ($storeId) {
             $query->where('store_id', $storeId);
@@ -140,10 +176,9 @@ class UserRoleStoreService
         return $query->get();
     }
 
-    public function getStoreRoleAssignments(string $storeId, int $roleId = null)
+    public function getStoreRoleAssignments(int $storeId, int $roleId = null)
     {
-        $query = UserRoleStore::where('store_id', $storeId)
-            ->with(['user', 'role']);
+        $query = UserRoleStore::where('store_id', $storeId)->with(['user', 'role']);
 
         if ($roleId) {
             $query->where('role_id', $roleId);
@@ -152,12 +187,6 @@ class UserRoleStoreService
         return $query->get();
     }
 
-    /**
-     * Bulk assignment.
-     * Event: auth.v1.assignment.user_role_store.bulk_assigned (single batch event)
-     *
-     * If you prefer 1 event per row as well, tell me and I’ll add it (still safe).
-     */
     public function bulkAssignUserRoleStore(int $userId, array $assignments, ?Request $request = null): array
     {
         return DB::transaction(function () use ($userId, $assignments, $request) {
@@ -167,8 +196,8 @@ class UserRoleStoreService
             foreach ($assignments as $assignment) {
                 $results[] = UserRoleStore::create([
                     'user_id' => $userId,
-                    'role_id' => $assignment['role_id'],
-                    'store_id' => $assignment['store_id'],
+                    'role_id' => (int) $assignment['role_id'],
+                    'store_id' => (int) $assignment['store_id'],
                     'metadata' => $assignment['metadata'] ?? null,
                     'is_active' => $assignment['is_active'] ?? true,
                 ]);
@@ -179,11 +208,15 @@ class UserRoleStoreService
                 'count' => count($results),
                 'assignments' => array_map(function ($row) {
                     /** @var \App\Models\UserRoleStore $row */
+                    $role = $row->role;
+                    $store = $row->store;
                     return [
                         'id' => $row->id,
-                        'role_id' => $row->role_id,
-                        'store_id' => $row->store_id,
+                        'role_id' => (int) $row->role_id,
+                        'store_id' => (int) $row->store_id,
                         'metadata' => $row->metadata,
+                        'role_name' => $role?->name,
+                        'store_lc_id' => $store?->store_id,
                         'is_active' => (bool) $row->is_active,
                         'created_at' => optional($row->created_at)?->toIso8601String(),
                     ];

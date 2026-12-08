@@ -2,47 +2,39 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasStoreScopedRoles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
-use App\Models\Store;
-use App\Models\UserDevice;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable,HasApiTokens,HasRoles;
+    use HasFactory, Notifiable, HasApiTokens, HasRoles, HasStoreScopedRoles;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
+    protected function roleStorePivotTable(): string
+    {
+        return 'user_role_store';
+    }
+
     protected $fillable = [
         'name',
         'email',
         'password',
         'email_verified_at',
+        'image_path',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
+    protected $appends = [
+        'image_url',
+    ];
+
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -50,9 +42,37 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-    /**
-     * Get user with roles and permissions
-     */
+
+    public function getImageUrlAttribute(): ?string
+    {
+        $path = $this->image_path;
+
+        if (!$path) {
+            return null;
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        if (str_starts_with($path, 'storage/') || str_starts_with($path, '/storage/')) {
+            return url($path);
+        }
+
+        $baseUrl = rtrim((string) config('filesystems.disks.public.url'), '/');
+
+        if ($baseUrl === '') {
+            return url($path);
+        }
+
+        return $baseUrl . '/' . ltrim($path, '/');
+    }
+
+    public function roleTenancies()
+    {
+        return $this->hasMany(UserRoleStore::class, 'user_id')->with(['role', 'store']);
+    }
+
     public function getWithRolesAndPermissions()
     {
         return $this->load(['roles', 'permissions', 'roles.permissions']);
@@ -61,8 +81,8 @@ class User extends Authenticatable
     public function getWithRolesPermissionsAndStores(): User
     {
         return $this->load([
-            'roles', 
-            'permissions', 
+            'roles',
+            'permissions',
             'roles.permissions',
             'roleTenancies.role',
             'roleTenancies.store'
@@ -87,10 +107,10 @@ class User extends Authenticatable
     public function getStoresWithRoles()
     {
         $storeRolesMap = [];
-        
+
         foreach ($this->roleTenancies as $assignment) {
             $storeId = $assignment->store->id;
-            
+
             if (!isset($storeRolesMap[$storeId])) {
                 $storeRolesMap[$storeId] = [
                     'store' => [
@@ -102,7 +122,7 @@ class User extends Authenticatable
                     'roles' => []
                 ];
             }
-            
+
             $storeRolesMap[$storeId]['roles'][] = [
                 'id' => $assignment->role->id,
                 'name' => $assignment->role->name,
@@ -112,80 +132,35 @@ class User extends Authenticatable
                 'assigned_at' => $assignment->created_at
             ];
         }
-        
+
         return array_values($storeRolesMap);
     }
 
     public function getRoleNames()
-{
-    return $this->roles->pluck('name');
-}
-
-public function getAllPermissions()
-{
-    return $this->getPermissionsViaRoles()->merge($this->permissions);
-}
-
-public function storeRoles()
     {
-        return $this->belongsToMany(Role::class, 'user_role_store')
-                    ->withPivot('store_id', 'metadata', 'is_active')
-                    ->withTimestamps();
+        return $this->roles->pluck('name');
     }
 
-    public function stores()
+    public function getAllPermissions()
     {
-        return $this->belongsToMany(Store::class, 'user_role_store')
-                    ->withPivot('role_id', 'metadata', 'is_active')
-                    ->withTimestamps();
+        return $this->getPermissionsViaRoles()->merge($this->permissions);
     }
 
-    public function getRolesForStore(string $storeId)
-    {
-        return $this->storeRoles()
-                    ->wherePivot('store_id', $storeId)
-                    ->wherePivot('is_active', true)
-                    ->get();
-    }
 
     public function getStoresForRole(Role $role)
     {
         return $this->stores()
-                    ->wherePivot('role_id', $role->id)
-                    ->wherePivot('is_active', true)
-                    ->get();
+            ->wherePivot('role_id', $role->id)
+            ->wherePivot('is_active', true)
+            ->get();
     }
 
-    public function getEffectiveRolesForStore(string $storeId)
-    {
-        $directRoles = $this->getRolesForStore($storeId);
-        $allRoles = collect($directRoles->all());
-        
-        foreach ($directRoles as $role) {
-            $inheritedRoles = $role->getAllLowerRolesForStore($storeId);
-            $allRoles = $allRoles->merge($inheritedRoles);
-        }
-        
-        return $allRoles->unique('id');
-    }
-
-    public function getEffectivePermissionsForStore(string $storeId)
-    {
-        $allRoles = $this->getEffectiveRolesForStore($storeId);
-        $allPermissions = collect();
-        
-        foreach ($allRoles as $role) {
-            $allPermissions = $allPermissions->merge($role->permissions);
-        }
-        
-        return $allPermissions->unique('id');
-    }
 
     public function canActOnUserInStore(User $targetUser, string $storeId): bool
     {
         $myRoles = $this->getEffectiveRolesForStore($storeId);
         $targetRoles = $targetUser->getEffectiveRolesForStore($storeId);
-        
+
         foreach ($myRoles as $myRole) {
             foreach ($targetRoles as $targetRole) {
                 if ($myRole->isHigherThan($targetRole, $storeId)) {
@@ -193,13 +168,8 @@ public function storeRoles()
                 }
             }
         }
-        
-        return false;
-    }
 
-    public function hasPermissionInStore(string $permission, string $storeId): bool
-    {
-        return $this->getEffectivePermissionsForStore($storeId)->contains('name', $permission);
+        return false;
     }
 
     public function userStoreSessions()
@@ -210,20 +180,13 @@ public function storeRoles()
     public function getCurrentStoreSession()
     {
         return $this->userStoreSessions()
-                    ->where('expires_at', '>', now())
-                    ->latest()
-                    ->first();
-    }
-
-     public function roleTenancies()
-    {
-        return $this->belongsToMany(Role::class, 'user_role_store')
-            ->withPivot('store_id', 'metadata', 'is_active')
-            ->withTimestamps();
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->first();
     }
 
     public function devices()
-{
-    return $this->hasMany(UserDevice::class);
-}
+    {
+        return $this->hasMany(UserDevice::class);
+    }
 }

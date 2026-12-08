@@ -11,7 +11,7 @@ use App\Models\UserRoleStore;
 use App\Services\AuthEvents\AuthEventFactory;
 use App\Services\AuthEvents\AuthOutboxService;
 use App\Services\AuthEvents\ModelChangeSet;
-use App\Jobs\PublishAuthOutboxEventJob;
+use App\Jobs\PublishOutboxEventJob;
 
 class UserManagementService
 {
@@ -44,6 +44,8 @@ class UserManagementService
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'image_path' => $user->image_path,
+                'image_url' => $user->image_url,
                 'email_verified_at' => $user->email_verified_at,
                 'created_at' => $user->created_at,
                 'updated_at' => $user->updated_at,
@@ -105,7 +107,8 @@ class UserManagementService
             $stores[] = [
                 'store' => [
                     'id' => $store->id,
-                    'name' => $store->name
+                    'name' => $store->name,
+                    'store_id' => $store->store_id,
                 ],
                 'roles' => $roles
             ];
@@ -122,6 +125,8 @@ class UserManagementService
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'image_path' => $user->image_path,
+            'image_url' => $user->image_url,
             'email_verified_at' => $user->email_verified_at,
             'created_at' => $user->created_at,
             'updated_at' => $user->updated_at,
@@ -156,18 +161,18 @@ class UserManagementService
     private function recordEvent(string $subject, array $data, ?Request $request = null): void
     {
         $factory = app(AuthEventFactory::class);
-        $outbox  = app(AuthOutboxService::class);
+        $outbox = app(AuthOutboxService::class);
 
         $envelope = $factory->make($subject, $data, $request);
         $row = $outbox->record($subject, $envelope);
 
-        DB::afterCommit(fn() => PublishAuthOutboxEventJob::dispatch($row->id));
+        PublishOutboxEventJob::dispatch($row->id);
     }
 
     private function diffAddedRemoved(array $from, array $to): array
     {
         $from = array_values(array_unique($from));
-        $to   = array_values(array_unique($to));
+        $to = array_values(array_unique($to));
 
         $added = array_values(array_diff($to, $from));
         $removed = array_values(array_diff($from, $to));
@@ -192,6 +197,7 @@ class UserManagementService
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'email_verified_at' => now(),
+                'image_path' => $data['image_path'] ?? null,
             ]);
 
             if (isset($data['roles'])) {
@@ -245,31 +251,36 @@ class UserManagementService
     {
         return DB::transaction(function () use ($user, $data, $request) {
 
+            // Snapshot BEFORE updates (this is the reliable "from" state)
+            $old = $user->replicate()->toArray();
+
             $updateData = [];
 
-            if (isset($data['name'])) {
+            if (array_key_exists('name', $data)) {
                 $updateData['name'] = $data['name'];
             }
 
-            if (isset($data['email'])) {
+            if (array_key_exists('email', $data)) {
                 $updateData['email'] = $data['email'];
             }
 
-            if (isset($data['password'])) {
+            if (!empty($data['password'] ?? null)) {
                 $updateData['password'] = Hash::make($data['password']);
+            }
+
+            if (!empty($data['image_path'] ?? null)) {
+                $updateData['image_path'] = $data['image_path'];
             }
 
             if (!empty($updateData)) {
                 $user->update($updateData);
             }
 
-            $fieldChanges = ModelChangeSet::fields($user, ['name', 'email', 'password', 'email_verified_at']);
-
             // Roles sync => publish role.sync DELTA
             if (isset($data['roles'])) {
                 $before = $user->roles()->pluck('name')->values()->toArray();
                 $user->syncRoles($data['roles']);
-                $after  = $user->fresh()->roles()->pluck('name')->values()->toArray();
+                $after = $user->fresh()->roles()->pluck('name')->values()->toArray();
 
                 $diff = $this->diffAddedRemoved($before, $after);
 
@@ -283,7 +294,7 @@ class UserManagementService
             if (isset($data['permissions'])) {
                 $before = $user->permissions()->pluck('name')->values()->toArray();
                 $user->syncPermissions($data['permissions']);
-                $after  = $user->fresh()->permissions()->pluck('name')->values()->toArray();
+                $after = $user->fresh()->permissions()->pluck('name')->values()->toArray();
 
                 $diff = $this->diffAddedRemoved($before, $after);
 
@@ -293,7 +304,17 @@ class UserManagementService
                 ], $request);
             }
 
-            // If there were user field changes, publish only changes
+            // Snapshot AFTER updates (this is the reliable "to" state)
+            $fresh = $user->fresh();
+            $new = $fresh->toArray();
+
+            // Compute changed fields from snapshots (reliable from/to)
+            $fieldChanges = ModelChangeSet::fromArrays(
+                $old,
+                $new,
+                ['name', 'email', 'email_verified_at', 'image_path'] // DO NOT include password in events
+            );
+
             if (!empty($fieldChanges)) {
                 $this->recordEvent('auth.v1.user.updated', [
                     'user_id' => $user->id,
@@ -301,9 +322,10 @@ class UserManagementService
                 ], $request);
             }
 
-            return $user->fresh()->getWithRolesAndPermissions();
+            return $fresh->getWithRolesAndPermissions();
         });
     }
+
 
     public function deleteUser(User $user, ?Request $request = null): bool
     {
@@ -360,7 +382,7 @@ class UserManagementService
         return DB::transaction(function () use ($user, $roles, $request) {
             $before = $user->roles()->pluck('name')->values()->toArray();
             $user->syncRoles($roles);
-            $after  = $user->fresh()->roles()->pluck('name')->values()->toArray();
+            $after = $user->fresh()->roles()->pluck('name')->values()->toArray();
 
             $diff = $this->diffAddedRemoved($before, $after);
 
@@ -408,7 +430,7 @@ class UserManagementService
         return DB::transaction(function () use ($user, $permissions, $request) {
             $before = $user->permissions()->pluck('name')->values()->toArray();
             $user->syncPermissions($permissions);
-            $after  = $user->fresh()->permissions()->pluck('name')->values()->toArray();
+            $after = $user->fresh()->permissions()->pluck('name')->values()->toArray();
 
             $diff = $this->diffAddedRemoved($before, $after);
 

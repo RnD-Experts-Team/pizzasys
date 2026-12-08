@@ -5,67 +5,151 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 
+/**
+ * The permission and role catalog. Additive: creates what is missing and adds
+ * grants, never removes anything.
+ *
+ * A permission is checked globally or per store depending on the auth rule
+ * (database/seeders/AuthRules). A role assigned to a user directly is global;
+ * the same role assigned for a store (user_role_store) grants its permissions
+ * at that store only.
+ */
 class RolesAndPermissionsSeeder extends Seeder
 {
+    private const PERMISSIONS = [
+        // pizzasys administration (Spatie middleware on pizzasys's own routes)
+        'manage users',
+        'manage roles',
+        'manage permissions',
+        'manage service clients',
+        'manage auth rules',
+        'manage stores',
+        'manage user role assignments',
+        'manage role hierarchy',
+        'manage employees',
+        'manage employee role assignments',
+        'impersonate users',
+
+        // Data
+        'export data',
+        'reports view',
+        // Business Reports (many stores over any range) — Upper MGMT only.
+        'business reports',
+        // The Complaints and Employee Feedback cards on DSPR V1 and Business Reports (held
+        // globally, or at the store shown). No role holds it yet (2026-11-07).
+        'view complaints',
+        'keys handling',
+        'data entry',
+        'import data',
+
+        // QA
+        'qa audit',
+        'qa admin',
+        // Creating, replacing and deleting QA custom reports. No role holds it: blocked for
+        // everyone (2026-11-07); grant it to re-open them.
+        'manage custom reports',
+        'cleaning specialist',
+        'dough and sauce',
+
+        // Hiring
+        'hiring specialist',
+        'hiring admin',
+        'employee obsession',
+
+        // Notifications, Screens, Maintenance, Inventory
+        'manage announcements',
+        'screens user',
+        'screens manager',
+        // The Drive Thru (ScreensPizza), and TIMED visits to the store's other stations:
+        // 10 minutes (+5 per extension, near the end), their own identity, so nobody gets
+        // kicked. Given to the person DIRECTLY (global), no role: its rules are unscoped.
+        // Without it nobody gets the Drive Thru. Added 2026-12-08.
+        'drive thru',
+        'mos',
+        'inventory handling',
+
+        // Operations (scheduling, employee skills)
+        'view schedule',
+        'manage schedule',
+        'manage skills',
+
+        // Toolbox
+        'view tickets',
+        'administer tickets',
+        'create workbooks',
+        // Creating calendar tasks (POST /v1/calendar/tasks), held GLOBALLY: chosen
+        // specialists, never store managers. Events and reminders need nothing.
+        'create calendar tasks',
+    ];
+
+    /** Role => permissions it grants. super-admin gets everything. */
+    private const ROLES = [
+        'QA Manager' => ['qa audit', 'qa admin'],
+        'QA Auditor' => ['qa audit'],
+        // Scheduling moved out of Store Manager into its own role (testing, 2026-10-12).
+        'Store Manager' => [
+            'reports view',
+            'data entry',
+            'inventory handling',
+            'cleaning specialist',
+            'dough and sauce',
+            'view tickets',
+            'create workbooks',
+            'screens user',
+            'manage skills',
+        ],
+        'Hiring Manager' => ['hiring specialist', 'hiring admin'],
+        'Hiring Specialist' => ['hiring specialist'],
+        'MOS' => ['mos'],
+        'Employee Obsession' => ['employee obsession'],
+        'Inventory Handler' => ['inventory handling'],
+        'Screens User' => ['screens user'],
+        'Cleaning Specialist' => ['cleaning specialist'],
+        'Dough and Sauce' => ['dough and sauce', 'reports view', 'data entry', 'inventory handling'],
+        'Scheduling Handler' => ['view schedule', 'manage schedule', 'manage skills'],
+        // Given to the specialists who may create calendar tasks — assign it to the
+        // user directly (global), not for a store: the rule checks it globally.
+        'Calendar Tasks' => ['create calendar tasks'],
+        // Schedule, workbooks and complaints as on live (pizza_auth dump, 2026-11-24).
+        'Upper MGMT' => [
+            'screens manager',
+            'business reports',
+            'view schedule',
+            'manage schedule',
+            'create workbooks',
+            'view complaints',
+        ],
+        // Created on the server (pizza_auth dump, 2026-11-24).
+        'Specialist' => ['reports view', 'screens manager', 'create workbooks', 'view complaints'],
+        // Sees, never edits: every report and analytics screen, all of Maintenance (with
+        // Sensors) and all of Inventory, at every store. Granted by name on each read rule
+        // (`roles` in the AuthRules seeders), never on a write; assign it globally, with
+        // no store rows needed. The permissions serve the dashboard's own page checks.
+        'Department Viewer' => ['business reports', 'view complaints'],
+    ];
+
     public function run(): void
     {
         // Reset cached roles and permissions
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        // Create permissions based on route middlewares
-        $permissions = [
-            // User Management Permissions
-            'manage users',
-            
-            // Role Management Permissions  
-            'manage roles',
-            
-            // Permission Management Permissions
-            'manage permissions',
-            
-            // Service Client Management Permissions
-            'manage service clients',
-            
-            // Authorization Rules Management Permissions
-            'manage auth rules',
-
-            'manage stores',
-
-            'manage user role assignments',
-
-            'manage role hierarchy',
-        ];
-
-        foreach ($permissions as $permission) {
+        foreach (self::PERMISSIONS as $permission) {
             Permission::firstOrCreate(['name' => $permission]);
         }
 
-        // Create the super-admin role
-        $superAdmin = Role::firstOrCreate(['name' => 'super-admin']);
+        foreach (self::ROLES as $role => $permissions) {
+            Role::firstOrCreate(['name' => $role])->givePermissionTo($permissions);
+        }
 
-        // Give super-admin all permissions
-        $superAdmin->givePermissionTo(Permission::all());
+        // super-admin bypasses every rule anyway; holding every permission keeps
+        // permission listings honest.
+        Role::firstOrCreate(['name' => 'super-admin'])->givePermissionTo(Permission::all());
 
-        // Create your personal super admin user
-        $superAdminUser = User::firstOrCreate(
-            ['email' => 'adlermorgan12@gmail.com'],
-            [
-                'name' => 'Adler Morgan',
-                'password' => Hash::make('password123'),
-                'email_verified_at' => now(), // Already verified
-            ]
-        );
-        
-        // Assign super-admin role
-        $superAdminUser->assignRole($superAdmin);
-
-        $this->command->info('Super admin seeded successfully:');
-        $this->command->info('Email: adlermorgan12@gmail.com');
-        $this->command->info('Password: password123');
-        $this->command->info('Role: super-admin');
-        $this->command->info('All permissions granted.');
+        $this->command?->info(sprintf(
+            'Roles and permissions: %d permissions, %d roles.',
+            count(self::PERMISSIONS),
+            count(self::ROLES) + 1
+        ));
     }
 }
