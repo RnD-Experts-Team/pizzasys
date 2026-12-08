@@ -12,6 +12,10 @@ namespace Database\Seeders\AuthRules;
  *   manage schedule — everything that writes, including publishing a week,
  *                     clock punches (payroll, via TCP) and Humanity sync
  *
+ * Absence reasons: why someone did not work a scheduled shift. Everyone who
+ * manages the schedule reads the list (to pick one) and records call-offs, covers
+ * and absences at their stores; changing the list is the head's.
+ *
  * Employee skills (one star rating per employee per skill; a minor rated on
  * Dough or Landing only raises an alert):
  *   reading — whoever can view the employee in Hiring, plus `manage skills`
@@ -60,6 +64,22 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/stores/*/actual-shifts/*/split', 'scoped', self::WRITE],
             ['POST', '/v1/stores/*/shift-assignments/*/confirm-actual', 'scoped', self::WRITE],
             ['POST', '/v1/stores/*/shift-assignments/*/absent-actual', 'scoped', self::WRITE],
+
+            // ── Calling off and covering a scheduled shift ───────────────────
+            // Same as the absent actions: everyone who manages the schedule, at
+            // their stores. On a published week they reach Humanity at once.
+            ['POST', '/v1/stores/*/shift-assignments/*/call-off', 'scoped', self::WRITE],
+            ['DELETE', '/v1/stores/*/shift-assignments/*/call-off', 'scoped', self::WRITE],
+            ['POST', '/v1/stores/*/shift-assignments/*/cover', 'scoped', self::WRITE],
+
+            // ── Absence reasons (one list for every store; edited by the head) ─
+            // Read with ?stores=<store number>, like the calendar feed: a store
+            // manager passes for their own store, the head (global) with none.
+            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['query' => ['stores']]],
+            // Unscoped, so only a global holder: the head. Workers hold the
+            // department role per store only.
+            ['POST', '/v1/absence-reasons', 'none', self::WRITE],
+            ['POST', '/v1/absence-reasons/*', 'none', self::WRITE],
 
             // ── Availability and time off ────────────────────────────────────
             ['GET', '/v1/stores/*/availability', 'scoped', self::READ],

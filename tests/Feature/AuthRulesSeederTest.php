@@ -90,6 +90,43 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allows($head, 'Operations', 'DELETE', '/v1/skills/3'));
     }
 
+    public function test_call_offs_and_covers_are_the_managers_and_the_reasons_list_is_the_heads(): void
+    {
+        // Scheduling is its own role: held per store by the worker, and also
+        // globally by the head.
+        $manager = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $head->assignRole('Scheduling Handler');
+        $atA = ['storeId' => '03795-00001'];
+        $atB = ['storeId' => '03795-00002'];
+
+        // Call off, undo and cover: whoever manages the schedule, at their stores.
+        foreach ([['POST', 'call-off'], ['DELETE', 'call-off'], ['POST', 'cover']] as [$method, $action]) {
+            $path = "/v1/stores/03795-00001/shift-assignments/12/{$action}";
+
+            $this->assertTrue($this->allows($manager, 'Operations', $method, $path, $atA), "{$method} {$action}");
+            $this->assertFalse($this->allows($manager, 'Operations', $method, "/v1/stores/03795-00002/shift-assignments/12/{$action}", $atB), "{$method} {$action} at another store");
+            $this->assertFalse($this->allows($hiring, 'Operations', $method, $path, $atA), "{$method} {$action} by hiring");
+        }
+
+        // Reading the list needs the store in ?stores=; the head may ask with none.
+        $list = fn ($actor, array $stores) => $this->allowsWith($actor, 'GET', '/v1/absence-reasons', ['query' => ['stores' => $stores]], 'Operations');
+
+        $this->assertTrue($list($manager, ['03795-00001']));
+        $this->assertFalse($list($manager, ['03795-00002']));
+        $this->assertFalse($list($manager, []), 'no store: a global holder only');
+        $this->assertFalse($list($hiring, ['03795-00001']));
+        $this->assertTrue($list($head, []));
+
+        // Changing the list is unscoped (`none`): the head only.
+        foreach ([['POST', '/v1/absence-reasons'], ['POST', '/v1/absence-reasons/3']] as [$method, $path]) {
+            $this->assertFalse($this->allows($manager, 'Operations', $method, $path), "{$method} {$path} by a manager");
+            $this->assertFalse($this->allowsWith($manager, $method, $path, ['query' => ['stores' => ['03795-00001']]], 'Operations'), "{$method} {$path} by a manager with a store");
+            $this->assertTrue($this->allows($head, 'Operations', $method, $path), "{$method} {$path} by the head");
+        }
+    }
+
     public function test_locked_maintenance_notes_are_mos_only(): void
     {
         $mos = $this->userWithStoreRole('MOS', $this->storeA);
@@ -274,6 +311,23 @@ class AuthRulesSeederTest extends TestCase
 
         $this->assertTrue($this->allowsWith($head, 'GET', '/tickets', []));
         $this->assertTrue($this->allowsWith($head, 'GET', '/tickets/analytics', []));
+    }
+
+    public function test_the_drive_thru_and_timed_visits_are_the_drive_thru_permission_only(): void
+    {
+        $holder = User::factory()->create();
+        $holder->givePermissionTo('drive thru');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $store = ['storeId' => '03795-00001'];
+
+        foreach (['/03795-00001/tokens/drive-thru', '/03795-00001/tokens/visit', '/03795-00001/tokens/visit/12/extend'] as $path) {
+            $this->assertTrue($this->allows($holder, 'Screens', 'POST', $path, $store), "holder: $path");
+            // Store managers lose the Drive Thru: it is the permission's alone.
+            $this->assertFalse($this->allows($manager, 'Screens', 'POST', $path, $store), "manager: $path");
+        }
+
+        // Store managers keep their untimed screens.
+        $this->assertTrue($this->allows($manager, 'Screens', 'POST', '/03795-00001/tokens/supervisor', $store));
     }
 
     public function test_employee_tokens_match_no_rule(): void

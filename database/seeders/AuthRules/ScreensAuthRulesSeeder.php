@@ -24,6 +24,12 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/*/stations/*/media', 'scoped', ['screens user', 'screens manager']],
             ['POST', '/*/tokens/supervisor', 'scoped', ['screens user', 'screens manager']],
             ['POST', '/*/tokens/observer', 'scoped', ['screens manager']],
+            // The drive-thru permission, held globally (given to the person, no role), so
+            // unscoped: the Drive Thru itself, and timed visits to the other stations
+            // (ScreenVisitController). ScreensPizza sends a holder's /tokens/supervisor to a visit.
+            ['POST', '/*/tokens/drive-thru', 'none', ['drive thru']],
+            ['POST', '/*/tokens/visit', 'none', ['drive thru']],
+            ['POST', '/*/tokens/visit/*/extend', 'none', ['drive thru']],
             // Station secret links (each station opens from a link bound to one device): seeing
             // their state, making or replacing one, freeing one for a new device. HQ only, so
             // unscoped: a store's own staff must never be able to mint a link for another device.

@@ -37,6 +37,8 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             // on them); without, the global check -- the MOS head.
             ['GET', '/maintenance-analytics/finances', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => ['Department Viewer']],
             ['GET', '/maintenance-analytics/coverage', 'none', ['mos'], 'priority' => 0, 'roles' => ['Department Viewer']],
+            // The issues reported and what they cost: money, so the same audience as finances.
+            ['GET', '/maintenance-analytics/issues', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => ['Department Viewer']],
             ['GET', '/maintenance-analytics/*', 'scoped', ['reports view', 'mos', 'business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['GET', '/stores/*/tickets', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
             ['POST', '/stores/*/tickets', 'scoped', ['reports view', 'mos']],
@@ -57,6 +59,9 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/stores/*/tickets/*/notes/all', 'scoped', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/stores/*/tickets/*/notes', 'scoped', ['mos']],
             ['PATCH', '/stores/*/tickets/*/notes/*/privacy', 'scoped', ['mos']],
+            // Edit a note / replace a file on the ticket (the old version is kept): same as adding one.
+            ['POST', '/stores/*/tickets/*/notes/*/edit', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/attachments/*/edit', 'scoped', ['mos']],
 
             // Store-level notes and files
             ['POST', '/stores/*/notes', 'scoped', ['mos']],
@@ -76,12 +81,18 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stores/*/tickets/*/issues/*/review', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/info-requests', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/info-requests/*/answer', 'scoped', ['reports view', 'mos']],
+            // Edits (the old version is kept, marked mistaken): the MOS, like the steps.
+            ['POST', '/stores/*/tickets/*/issues/*/info-requests/*/edit', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/inspections', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/inspections/*/result', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/issues/*/inspections/*/edit', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/approval-request', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/approvals', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/issues/*/approvals/*/edit', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/schedule', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/schedules/*/move', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/issues/*/schedules/*/edit', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/issues/*/schedules/*/delays/*/edit', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/work-done', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/confirmation', 'scoped', ['reports view', 'mos']],
             ['POST', '/stores/*/tickets/*/issues/*/close', 'scoped', ['mos']],
@@ -94,6 +105,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stores/*/tickets/*/assignments/*/notes', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/assignments/*/attachments', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/warranties/*/notes', 'scoped', ['mos']],
+            ['POST', '/stores/*/tickets/*/warranties/*/edit', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/warranties/*/attachments', 'scoped', ['mos']],
 
             // ── Tickets at no store ──────────────────────────────────────────
@@ -110,18 +122,25 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/tickets/*/notes/all', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/tickets/*/notes', 'none', ['mos']],
             ['PATCH', '/tickets/*/notes/*/privacy', 'none', ['mos']],
+            ['POST', '/tickets/*/notes/*/edit', 'none', ['mos']],
+            ['POST', '/tickets/*/attachments/*/edit', 'none', ['mos']],
             ['GET', '/tickets/*/issues/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['PATCH', '/tickets/*/issues/*', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/cancel', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/review', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/info-requests', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/info-requests/*/answer', 'none', ['mos']],
+            ['POST', '/tickets/*/issues/*/info-requests/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/inspections', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/inspections/*/result', 'none', ['mos']],
+            ['POST', '/tickets/*/issues/*/inspections/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/approval-request', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/approvals', 'none', ['mos']],
+            ['POST', '/tickets/*/issues/*/approvals/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/schedule', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/schedules/*/move', 'none', ['mos']],
+            ['POST', '/tickets/*/issues/*/schedules/*/edit', 'none', ['mos']],
+            ['POST', '/tickets/*/issues/*/schedules/*/delays/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/work-done', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/confirmation', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/close', 'none', ['mos']],
@@ -132,6 +151,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/tickets/*/assignments/*/notes', 'none', ['mos']],
             ['POST', '/tickets/*/assignments/*/attachments', 'none', ['mos']],
             ['POST', '/tickets/*/warranties/*/notes', 'none', ['mos']],
+            ['POST', '/tickets/*/warranties/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/warranties/*/attachments', 'none', ['mos']],
 
             // ── Issue catalog and troubleshooting guides ─────────────────────
@@ -216,6 +236,8 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stock-movements', 'none', ['mos']],
             ['GET', '/stock-movements/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/stock-movements/*/mistaken', 'none', ['mos']],
+            // Edit = mark the old one mistaken + record the new version in its place.
+            ['POST', '/stock-movements/*/edit', 'none', ['mos']],
             ['POST', '/stock-movements/*/notes', 'none', ['mos']],
             ['POST', '/stock-movements/*/attachments', 'none', ['mos']],
             ['GET', '/stock-balances', 'none', ['mos'], 'roles' => ['Department Viewer']],
@@ -253,6 +275,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/trips/*/mistaken', 'none', ['mos']],
             ['POST', '/trips/*/stops', 'none', ['mos']],
             ['POST', '/trips/*/stops/*/mistaken', 'none', ['mos']],
+            ['POST', '/trips/*/stops/*/edit', 'none', ['mos']],
             ['POST', '/trips/*/sessions', 'none', ['mos']],
             ['PATCH', '/trips/*/sessions/*', 'none', ['mos']],
             ['POST', '/trips/*/sessions/*/mistaken', 'none', ['mos']],
@@ -277,12 +300,16 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             // Money that came back for a payment (undone by marking the refund mistaken, above).
             ['POST', '/payments/*/refunds', 'none', ['mos']],
             ['POST', '/payments/*/notes', 'none', ['mos']],
+            // Edit any note / replace any file (trips, payments, suppliers, private notes...): the head.
+            ['POST', '/notes/*/edit', 'none', ['mos']],
+            ['POST', '/attachments/*/edit', 'none', ['mos']],
             ['POST', '/payments/*/attachments', 'none', ['mos']],
             ['GET', '/unpaid-work', 'none', ['mos'], 'roles' => ['Department Viewer']],
             // Parts a technician bought with his own money, waiting to be paid back.
             ['GET', '/technician-purchases', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/technician-purchases', 'none', ['mos']],
             ['POST', '/technician-purchases/*/mistaken', 'none', ['mos']],
+            ['POST', '/technician-purchases/*/edit', 'none', ['mos']],
 
             // ── Settings ─────────────────────────────────────────────────────
             // Approval thresholds and how long an idle trip link lives.

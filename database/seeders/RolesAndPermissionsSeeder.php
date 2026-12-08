@@ -61,6 +61,11 @@ class RolesAndPermissionsSeeder extends Seeder
         'manage announcements',
         'screens user',
         'screens manager',
+        // The Drive Thru (ScreensPizza), and TIMED visits to the store's other stations:
+        // 10 minutes (+5 per extension, near the end), their own identity, so nobody gets
+        // kicked. Given to the person DIRECTLY (global), no role: its rules are unscoped.
+        // Without it nobody gets the Drive Thru. Added 2026-12-08.
+        'drive thru',
         'mos',
         'inventory handling',
 
