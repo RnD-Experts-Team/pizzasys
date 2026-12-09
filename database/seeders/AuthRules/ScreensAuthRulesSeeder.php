@@ -37,6 +37,10 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/station-links', 'none', ['screens manager']],
             ['POST', '/station-links/*', 'none', ['screens manager']],
             ['POST', '/station-links/*/reset-device', 'none', ['screens manager']],
+            // The Stations kit list (KioskController::stations): each station's kit version, last
+            // heartbeat and Windows facts. HQ only, like the links. The kit's own release download and
+            // heartbeat (/kiosk/release, /kiosk/release/installer, /kiosk/heartbeat) are public, not here.
+            ['GET', '/kiosk/stations', 'none', ['screens manager']],
             // The media library across stores (MediaLibraryController): `screens media`, held through
             // a role AT the store, so a holder can see and send to their stores only. Every store must
             // pass (store_match_policy all), and each endpoint reads the stores from ONE place only:
