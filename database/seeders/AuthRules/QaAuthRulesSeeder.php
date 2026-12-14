@@ -70,6 +70,26 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning/stores/*/tasks/*/complete', 'scoped', ['cleaning specialist']],
             ['POST', '/cleaning/stores/*/tasks/*/uncomplete', 'scoped', ['cleaning specialist']],
             ['GET', '/cleaning/stores/*/tasks/*/history', 'scoped', ['cleaning specialist']],
+            // The manager declares a task will not be done, with a reason: the same
+            // hand and the same screen as complete/uncomplete.
+            ['POST', '/cleaning/stores/*/tasks/*/not-done', 'scoped', ['cleaning specialist']],
+
+            // ── Cleaning: the manager's assignment grid (who does what) ──────
+            // Advisory only: it never gates a completion. The CSV is the same
+            // grid, exported so the manager can send it on.
+            ['GET', '/cleaning/stores/*/assignments', 'scoped', ['cleaning specialist']],
+            ['POST', '/cleaning/stores/*/assignments', 'scoped', ['cleaning specialist']],
+            ['GET', '/cleaning/stores/*/assignments/csv', 'scoped', ['cleaning specialist']],
+
+            // ── Cleaning: auditor → store manager feedback ───────────────────
+            // The store manager reads and answers for his own store (scoped); the
+            // cleaning specialist writes the remark holding the role globally, which
+            // a scoped rule never sees, so the role is let through by name.
+            ['GET', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
+            ['POST', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
+            // Marking one read carries no store in the path: the dashboard's X-Store-Id
+            // gets the per-store check, and the global role holder passes by name.
+            ['POST', '/cleaning/feedback/*/read', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Cleaning Specialist']],
 
             // ── Cleaning: specialist setup, evaluations and reports ──────────
             ['GET', '/cleaning/tasks', 'none', ['cleaning specialist']],
@@ -96,6 +116,8 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/cleaning/settings', 'none', ['cleaning specialist']],
             ['GET', '/cleaning/reports/data', 'none', ['cleaning specialist'], 'roles' => ['Department Viewer']],
             ['GET', '/cleaning/reports/csv', 'none', ['cleaning specialist'], 'roles' => ['Department Viewer']],
+            // Storage totals across every store: head office, like the reports above.
+            ['GET', '/cleaning/media/usage', 'none', ['cleaning specialist']],
 
             // ── Dough & sauce (b-dashboard-pizza/docs/DOUGH-SAUCE-ACCESS.md) ─
             // Only `dough and sauce`: workers hold it per store, the head through the
