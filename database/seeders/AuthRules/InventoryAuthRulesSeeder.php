@@ -4,7 +4,6 @@ namespace Database\Seeders\AuthRules;
 
 /**
  * InventoryPizza: units, items, count links, entries and dough & sauce counts.
- * Store-less reads take the store from the X-Store-Id header the dashboard sends.
  */
 class InventoryAuthRulesSeeder extends AuthRuleSeeder
 {
@@ -17,10 +16,10 @@ class InventoryAuthRulesSeeder extends AuthRuleSeeder
     {
         return [
             // ── Units (global catalog) ───────────────────────────────────────
-            // Unified calendar feed (stores=a,b in the query, each one checked). Store
+            // Unified calendar feed (each store checked). Store
             // staff see their own stores; the inventory specialists, holding their
             // role globally, every store — and only this layer.
-            ['GET', '/inventory/calendar/feed', 'scoped', ['reports view', 'inventory handling', 'dough and sauce'], 'sources' => ['query' => ['stores']], 'roles' => ['Inventory Handler', 'Dough and Sauce']],
+            ['GET', '/inventory/calendar/feed', 'scoped', ['reports view', 'inventory handling', 'dough and sauce'], 'roles' => ['Inventory Handler', 'Dough and Sauce']],
             ['GET', '/inventory/units', 'none', ['inventory handling']],
             ['GET', '/inventory/units/*', 'none', ['inventory handling']],
             ['POST', '/inventory/units', 'none', ['inventory handling']],
@@ -56,14 +55,14 @@ class InventoryAuthRulesSeeder extends AuthRuleSeeder
 
             // ── Report builder datasets (same contract in every service) ─────
             // The catalog is code, identical for everyone; each dataset query takes
-            // the permission of the existing route that shows the same data. The
-            // body's `stores` are store codes; an empty list is the global check.
+            // the permission of the existing route that shows the same data. No
+            // store is the global check.
             // Entries are the counts' headers: GET /inventory/stores/*/entries.
             // Counts are the Dough & Sauce counts: the same permission and role as
             // GET /inventory/stores/*/counts.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/inventory.entries/query', 'scoped', ['inventory handling'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/inventory.counts/query', 'scoped', ['dough and sauce'], 'roles' => ['Dough and Sauce', 'Department Viewer'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
+            ['POST', '/report-datasets/inventory.entries/query', 'scoped', ['inventory handling'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/inventory.counts/query', 'scoped', ['dough and sauce'], 'roles' => ['Dough and Sauce', 'Department Viewer'], 'allows_empty' => true],
         ];
     }
 }

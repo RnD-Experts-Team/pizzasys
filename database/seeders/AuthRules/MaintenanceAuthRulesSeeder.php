@@ -18,27 +18,24 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
     {
         return [
             // ── Tickets: lists and analytics ─────────────────────────────────
-            // Across stores. The store is read ONLY from the parameter the
-            // endpoint filters on (stores[], or store_id for one ticket), so a
-            // store named any other way cannot authorise an unfiltered read.
-            // Naming no store at all -- every store's tickets -- is for the MOS
+            // Across stores. Naming no store at all -- every store's tickets -- is for the MOS
             // head (MOS held as a global role) and super admins only; anyone
             // else, even holding `mos` or `reports view` globally, names their
             // stores and gets those.
-            ['GET', '/tickets', 'scoped', ['mos', 'reports view'], 'sources' => ['query' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets', 'scoped', ['mos', 'reports view'], 'roles' => ['MOS', 'Department Viewer']],
             ['POST', '/tickets', 'none', ['reports view', 'mos']],
-            ['GET', '/tickets/analytics', 'scoped', ['reports view', 'mos'], 'sources' => ['query' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
-            // Unified calendar feed: stores=a,b in the query, policy all (route comment).
-            ['GET', '/calendar/feed', 'scoped', ['reports view', 'mos'], 'sources' => ['query' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
-            ['GET', '/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'sources' => ['query' => ['store_id']], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets/analytics', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
+            // Unified calendar feed: every store checked (policy all).
+            ['GET', '/calendar/feed', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
             // Technician coverage is the MOS head's view, not a store's: matched before
             // the store-readable wildcard below. Money is too, and Business Reports
-            // also shows it: with stores[] it is checked per store (the report filters
-            // on them); without, the global check -- the MOS head.
-            ['GET', '/maintenance-analytics/finances', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => ['Department Viewer']],
+            // also shows it: with stores it is checked per store; without, the global
+            // check -- the MOS head.
+            ['GET', '/maintenance-analytics/finances', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'roles' => ['Department Viewer']],
             ['GET', '/maintenance-analytics/coverage', 'none', ['mos'], 'priority' => 0, 'roles' => ['Department Viewer']],
             // The issues reported and what they cost: money, so the same audience as finances.
-            ['GET', '/maintenance-analytics/issues', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => ['Department Viewer']],
+            ['GET', '/maintenance-analytics/issues', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'roles' => ['Department Viewer']],
             ['GET', '/maintenance-analytics/*', 'scoped', ['reports view', 'mos', 'business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['GET', '/stores/*/tickets', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
             ['POST', '/stores/*/tickets', 'scoped', ['reports view', 'mos']],
@@ -163,8 +160,8 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/issues/*/notes', 'none', ['mos']],
             ['POST', '/issues/*/attachments', 'none', ['mos']],
             // Guides are read by store staff before they raise a ticket.
-            // Store managers (`reports view`) and MOS workers at their stores; the
-            // dashboard sends the store as X-Store-Id. The MOS head reads without one.
+            // Store managers (`reports view`) and MOS workers at their stores.
+            // The MOS head reads without one.
             ['GET', '/troubleshooting-guides', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['GET', '/issues/*/troubleshooting', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/issues/*/troubleshooting-guides', 'none', ['mos']],
@@ -318,17 +315,16 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
 
             // ── Report builder datasets ──────────────────────────────────────
             // The catalog is open to any signed-in user (it is code). Each
-            // dataset has its own literal row; body `stores` is a list of store
-            // codes. Tickets, issues and bookings have the permissions of the
+            // dataset has its own literal row. Tickets, issues and bookings have the permissions of the
             // ticket list (an empty list, every store, is the MOS head's).
             // Pay, purchases, stock and trips have the permissions of their list
             // endpoints above: the MOS head only. Storage, stock, payments and
             // a technician's clock are global (their grain has no store), so
             // the MOS head's `stores` never narrows them.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/maintenance.ticket_issues/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
-            ['POST', '/report-datasets/maintenance.assignments/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
-            ['POST', '/report-datasets/maintenance.tickets/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['MOS', 'Department Viewer']],
+            ['POST', '/report-datasets/maintenance.ticket_issues/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'roles' => ['MOS', 'Department Viewer']],
+            ['POST', '/report-datasets/maintenance.assignments/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'roles' => ['MOS', 'Department Viewer']],
+            ['POST', '/report-datasets/maintenance.tickets/query', 'scoped', ['mos', 'reports view'], 'allows_empty' => true, 'roles' => ['MOS', 'Department Viewer']],
             ['POST', '/report-datasets/maintenance.payment_lines/query', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/maintenance.payments/query', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/maintenance.technician_purchases/query', 'none', ['mos'], 'roles' => ['Department Viewer']],
