@@ -71,10 +71,24 @@ return [
             ],
         ],
 
+        /*
+        | The auth path asks for this store BY NAME — ServiceCallerAuthenticator
+        | and AuthorizationResolver both call Cache::store('redis') directly, so
+        | CACHE_STORE does not reach them. On a machine without the phpredis
+        | extension (or without a Redis server) that made every token-verify
+        | call die with 'Class "Redis" not found', which downstream services
+        | then read as "token not active" and answer 401.
+        |
+        | The driver is therefore overridable. It still defaults to redis, so
+        | production is unchanged; a local box sets REDIS_CACHE_DRIVER=file.
+        */
         'redis' => [
-            'driver' => 'redis',
+            'driver' => env('REDIS_CACHE_DRIVER', 'redis'),
             'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),
             'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
+            // Only read when the driver above is 'file'; the redis driver
+            // ignores it. It is here so the fallback needs no second store.
+            'path' => storage_path('framework/cache/data'),
         ],
 
         'dynamodb' => [

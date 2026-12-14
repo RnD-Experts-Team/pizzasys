@@ -86,6 +86,13 @@ class RolesAndPermissionsSeeder extends Seeder
         // Creating calendar tasks (POST /v1/calendar/tasks), held GLOBALLY: chosen
         // specialists, never store managers. Events and reminders need nothing.
         'create calendar tasks',
+        // Adding, renaming and deleting the calendar's "Type" list. No role holds it:
+        // the super admin only (2026-11-30).
+        'administer calendar types',
+        // Courses (video + quiz training), both held GLOBALLY. HQ builds and assigns
+        // courses; the reports are HQ only. Learners need nothing: any signed-in user.
+        'manage courses',
+        'view course reports',
     ];
 
     /** Role => permissions it grants. super-admin gets everything. */
@@ -118,6 +125,9 @@ class RolesAndPermissionsSeeder extends Seeder
         // Given to the specialists who may create calendar tasks — assign it to the
         // user directly (global), not for a store: the rule checks it globally.
         'Calendar Tasks' => ['create calendar tasks'],
+        // Builds, assigns and reports on courses. Assign it to the user directly
+        // (global), not for a store: every courses rule checks it globally.
+        'Training Manager' => ['manage courses', 'view course reports'],
         // Schedule, workbooks and complaints as on live (pizza_auth dump, 2026-11-24).
         'Upper MGMT' => [
             'screens manager',

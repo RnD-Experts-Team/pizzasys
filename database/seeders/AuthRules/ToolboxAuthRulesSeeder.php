@@ -18,6 +18,9 @@ namespace Database\Seeders\AuthRules;
  *   create workbooks   (per store) — creating items owned by a store
  *   reports view       (per store) — the calendar feed of those stores
  *   create calendar tasks (global) — creating calendar tasks (Calendar Tasks role)
+ *   administer calendar types (global) — the calendar's Type list (super admin only)
+ *   manage courses     (global)    — building and assigning courses (Training Manager role)
+ *   view course reports (global)   — course reports, HQ only (Training Manager role)
  *
  * Toolbox refuses employee tokens outright.
  */
@@ -121,6 +124,12 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/calendar/tasks', 'none', ['create calendar tasks']],
             // The store managers a task can be given to: the same people.
             ['GET', '/v1/calendar/people', 'none', ['create calendar tasks']],
+            // The "Type" list: everyone reads it (the create form's dropdown); only the
+            // super admin changes it — `administer calendar types` is held by no role.
+            ['GET', '/v1/calendar/types', 'none'],
+            ['POST', '/v1/calendar/types', 'none', ['administer calendar types']],
+            ['POST', '/v1/calendar/types/*', 'none', ['administer calendar types']],
+            ['DELETE', '/v1/calendar/types/*', 'none', ['administer calendar types']],
             // Events and reminders: anyone. Toolbox refuses a task sent here.
             ['POST', '/v1/calendar/events', 'none'],
             // One item / cancel: Toolbox hides what is not yours (404) and lets
@@ -137,12 +146,62 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/calendar/reminders/*/done', 'none'],
             ['POST', '/v1/calendar/reminders/*/cancel', 'none'],
 
+            // ── Courses: HQ builds and assigns (global `manage courses`) ─────
+            // The course list is also the reports overview, and the audience
+            // search also finds a person for the reports: either permission.
+            ['GET', '/v1/courses', 'none', ['manage courses', 'view course reports']],
+            ['GET', '/v1/course-audience', 'none', ['manage courses', 'view course reports']],
+            ['POST', '/v1/courses', 'none', ['manage courses']],
+            ['GET', '/v1/courses/*', 'none', ['manage courses']],
+            ['POST', '/v1/courses/*', 'none', ['manage courses']],
+            ['POST', '/v1/courses/*/lessons', 'none', ['manage courses']],
+            ['POST', '/v1/courses/*/lessons/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/courses/*/lessons/*', 'none', ['manage courses']],
+            // Video upload, the NotificationsPizza way: start, chunks, cancel.
+            ['POST', '/v1/media/video/uploads', 'none', ['manage courses']],
+            ['POST', '/v1/media/video/uploads/*/chunks/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/media/video/uploads/*', 'none', ['manage courses']],
+            ['POST', '/v1/courses/*/assignments', 'none', ['manage courses']],
+            ['POST', '/v1/course-enrollments/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/course-enrollments/*', 'none', ['manage courses']],
+
+            // ── Course reports: HQ only (global `view course reports`) ───────
+            ['GET', '/v1/course-reports/*', 'none', ['view course reports']],
+            ['GET', '/v1/course-reports/*/people/*', 'none', ['view course reports']],
+            ['GET', '/v1/course-reports/*/export', 'none', ['view course reports']],
+            ['GET', '/v1/course-people/*', 'none', ['view course reports']],
+
+            // ── Courses: the learner. Any signed-in user; Toolbox returns 404
+            // for a course (or a lesson of one) not assigned to the caller.
+            ['GET', '/v1/course-learning', 'none'],
+            ['GET', '/v1/course-learning/*', 'none'],
+            ['POST', '/v1/lessons/*/progress', 'none'],
+            ['POST', '/v1/lessons/*/quiz-attempts', 'none'],
+            // No rule for GET /media/course-videos/*: it is outside auth.token.store
+            // (a <video> tag sends no bearer) and is protected by a signed URL.
+
             // ── Report datasets (outside /v1). Body `stores` is a list of store
             // codes; an empty list is the global check. Tickets reuse the
             // permission of the store queue. Breaks are not offered: they belong
             // to a user, not a store.
             ['GET', '/report-datasets', 'none'],
             ['POST', '/report-datasets/toolbox.tickets/query', 'scoped', ['view tickets'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
+        ];
+    }
+
+    /**
+     * Course routes renamed after review (2026-12-07): the upload moved to
+     * media/video/uploads (start / chunks / cancel) and the learner routes
+     * left "my/". Deactivated wherever they were already seeded.
+     */
+    protected function retired(): array
+    {
+        return [
+            ['POST', '/v1/course-videos/uploads/*/chunks/*'],
+            ['GET', '/v1/my/courses'],
+            ['GET', '/v1/my/courses/*'],
+            ['POST', '/v1/my/courses/*/lessons/*/progress'],
+            ['POST', '/v1/my/courses/*/lessons/*/quiz/attempts'],
         ];
     }
 }
