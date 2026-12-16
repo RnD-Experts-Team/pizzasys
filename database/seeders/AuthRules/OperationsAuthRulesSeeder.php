@@ -4,8 +4,7 @@ namespace Database\Seeders\AuthRules;
 
 /**
  * OperationsPizza: scheduling and the time clock, run by a store manager for
- * one store. Every route carries the store CODE as {storeId}; the resolver
- * maps it to stores.id. Reads expose hourly rates and labor cost.
+ * one store. Reads expose hourly rates and labor cost.
  *
  *   view schedule   — read the week, roster, availability, time off, templates,
  *                     shift presets
@@ -41,7 +40,7 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/health', 'none'],
             // Unified calendar feed (shifts): store staff their own stores; the
             // scheduling head, holding the role globally, every store.
-            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'sources' => ['query' => ['stores']], 'roles' => ['Scheduling Handler']],
+            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Scheduling Handler']],
 
             // ── Week grid ────────────────────────────────────────────────────
             ['GET', '/v1/stores/*/schedule/week', 'scoped', self::READ],
@@ -73,9 +72,9 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/stores/*/shift-assignments/*/cover', 'scoped', self::WRITE],
 
             // ── Absence reasons (one list for every store; edited by the head) ─
-            // Read with ?stores=<store number>, like the calendar feed: a store
+            // Like the calendar feed: a store
             // manager passes for their own store, the head (global) with none.
-            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['query' => ['stores']]],
+            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true],
             // Unscoped, so only a global holder: the head. Workers hold the
             // department role per store only.
             ['POST', '/v1/absence-reasons', 'none', self::WRITE],
@@ -130,9 +129,9 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/skills', 'none', self::SKILLS_WRITE],
             ['POST', '/v1/skills/*', 'none', self::SKILLS_WRITE],
             ['DELETE', '/v1/skills/*', 'none', self::SKILLS_WRITE],
-            // Several stores at once (?storeIds[]=…, each one checked); none sent
+            // Several stores at once (each one checked); none sent
             // means every store, which only a global holder passes.
-            ['GET', '/v1/skills/overview', 'scoped', [...self::SKILLS_READ, 'business reports'], 'allows_empty' => true, 'sources' => ['query' => ['storeIds']], 'roles' => ['Department Viewer']],
+            ['GET', '/v1/skills/overview', 'scoped', [...self::SKILLS_READ, 'business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['GET', '/v1/stores/*/employees/*/skills', 'scoped', self::SKILLS_READ],
             ['POST', '/v1/stores/*/employees/*/skills/*', 'scoped', self::SKILLS_WRITE],
             ['DELETE', '/v1/stores/*/employees/*/skills/*', 'scoped', self::SKILLS_WRITE],
@@ -142,16 +141,16 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/stores/*/employees/*/humanity-sync', 'scoped', self::WRITE],
 
             // ── Report builder datasets (at the API root, outside /v1) ───────
-            // The catalog is code, the same for everyone. Each dataset reads
-            // the store codes in the body's `stores`; none sent = every store,
+            // The catalog is code, the same for everyone. Each store is
+            // checked; none sent = every store,
             // which only a global holder passes.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/operations.actual_shifts/query', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/operations.scheduled_shifts/query', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/operations.time_off/query', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/operations.employee_skills/query', 'scoped', self::SKILLS_READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/operations.clock_segments/query', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/operations.availability/query', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
+            ['POST', '/report-datasets/operations.actual_shifts/query', 'scoped', self::READ, 'allows_empty' => true],
+            ['POST', '/report-datasets/operations.scheduled_shifts/query', 'scoped', self::READ, 'allows_empty' => true],
+            ['POST', '/report-datasets/operations.time_off/query', 'scoped', self::READ, 'allows_empty' => true],
+            ['POST', '/report-datasets/operations.employee_skills/query', 'scoped', self::SKILLS_READ, 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/operations.clock_segments/query', 'scoped', self::READ, 'allows_empty' => true],
+            ['POST', '/report-datasets/operations.availability/query', 'scoped', self::READ, 'allows_empty' => true],
         ];
     }
 

@@ -16,10 +16,10 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
     protected function rules(): array
     {
         return [
-            // ── Camera audits (the dashboard sends the store as X-Store-Id) ──
+            // ── Camera audits ───────────────────────────────────────────────
             // Unified calendar feed (cleaning, dough): store staff their own stores; the
             // cleaning / dough / QA specialists, holding their role globally, every store.
-            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'sources' => ['query' => ['stores']], 'roles' => ['Cleaning Specialist', 'Dough and Sauce', 'QA Manager', 'QA Auditor']],
+            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'roles' => ['Cleaning Specialist', 'Dough and Sauce', 'QA Manager', 'QA Auditor']],
             ['GET', '/camera-forms', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true],
             ['POST', '/camera-forms', 'scoped', ['qa audit'], 'allows_empty' => true],
             ['GET', '/camera-forms/*', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -37,10 +37,10 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             // ── Report builder datasets (each has its own literal route) ─────
             // The catalog is code, the same for everyone; each dataset reuses the
             // permissions of the list endpoint that already shows the same data.
-            // The body's `stores` are store codes; an empty list is head office.
+            // No store is head office.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/audit.cleaning/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/audit.evaluations/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/audit.cleaning/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/audit.evaluations/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
 
             // ── QA catalog: entities and categories ──────────────────────────
             ['GET', '/entities', 'none', ['qa audit', 'qa admin'], 'roles' => ['Department Viewer']],
@@ -70,6 +70,26 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning/stores/*/tasks/*/complete', 'scoped', ['cleaning specialist']],
             ['POST', '/cleaning/stores/*/tasks/*/uncomplete', 'scoped', ['cleaning specialist']],
             ['GET', '/cleaning/stores/*/tasks/*/history', 'scoped', ['cleaning specialist']],
+            // The manager declares a task will not be done, with a reason: the same
+            // hand and the same screen as complete/uncomplete.
+            ['POST', '/cleaning/stores/*/tasks/*/not-done', 'scoped', ['cleaning specialist']],
+
+            // ── Cleaning: the manager's assignment grid (who does what) ──────
+            // Advisory only: it never gates a completion. The CSV is the same
+            // grid, exported so the manager can send it on.
+            ['GET', '/cleaning/stores/*/assignments', 'scoped', ['cleaning specialist']],
+            ['POST', '/cleaning/stores/*/assignments', 'scoped', ['cleaning specialist']],
+            ['GET', '/cleaning/stores/*/assignments/csv', 'scoped', ['cleaning specialist']],
+
+            // ── Cleaning: auditor → store manager feedback ───────────────────
+            // The store manager reads and answers for his own store (scoped); the
+            // cleaning specialist writes the remark holding the role globally, which
+            // a scoped rule never sees, so the role is let through by name.
+            ['GET', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
+            ['POST', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
+            // Marking one read carries no store in the path: a store sent
+            // gets the per-store check, and the global role holder passes by name.
+            ['POST', '/cleaning/feedback/*/read', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Cleaning Specialist']],
 
             // ── Cleaning: specialist setup, evaluations and reports ──────────
             ['GET', '/cleaning/tasks', 'none', ['cleaning specialist']],
@@ -81,7 +101,7 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning/inspection-items', 'none', ['cleaning specialist']],
             ['PUT', '/cleaning/inspection-items/*', 'none', ['cleaning specialist']],
             ['DELETE', '/cleaning/inspection-items/*', 'none', ['cleaning specialist']],
-            // Store managers read their store's evaluations ("My Store" tab, X-Store-Id).
+            // Store managers read their store's evaluations ("My Store" tab).
             ['GET', '/cleaning/evaluations', 'scoped', ['cleaning specialist'], 'allows_empty' => true],
             ['POST', '/cleaning/evaluations', 'none', ['cleaning specialist']],
             ['POST', '/cleaning/evaluations/finalize', 'none', ['cleaning specialist']],
@@ -96,6 +116,8 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/cleaning/settings', 'none', ['cleaning specialist']],
             ['GET', '/cleaning/reports/data', 'none', ['cleaning specialist'], 'roles' => ['Department Viewer']],
             ['GET', '/cleaning/reports/csv', 'none', ['cleaning specialist'], 'roles' => ['Department Viewer']],
+            // Storage totals across every store: head office, like the reports above.
+            ['GET', '/cleaning/media/usage', 'none', ['cleaning specialist']],
 
             // ── Dough & sauce (b-dashboard-pizza/docs/DOUGH-SAUCE-ACCESS.md) ─
             // Only `dough and sauce`: workers hold it per store, the head through the

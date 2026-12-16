@@ -19,7 +19,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             // ── Per-store reports: /reports/{name}/{store}/{date} ────────────
             // Unified calendar feed (sales, entries): store staff their own stores;
             // every store only for Upper MGMT — sales are not a specialist's layer.
-            ['GET', '/calendar/feed', 'scoped', ['reports view', 'data entry', 'keys handling'], 'sources' => ['query' => ['stores']], 'roles' => ['Upper MGMT']],
+            ['GET', '/calendar/feed', 'scoped', ['reports view', 'data entry', 'keys handling'], 'roles' => ['Upper MGMT']],
             ['GET', '/reports/dspr/**', 'scoped', ['reports view']],
             ['GET', '/reports/dashboard/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/customer-count-and-sales/*/*', 'scoped', ['reports view']],
@@ -41,8 +41,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             // Hourly sales next to the schedule builder; schedulers read it too.
             ['GET', '/reports/scheduling-insights/*', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Department Viewer']],
             // Business Reports (V1 for many stores over a range), its own permission
-            // (Upper MGMT): body `stores` is a list (every store checked) or "all"
-            // (no store ids → global check).
+            // (Upper MGMT): every store checked; no store → global check.
             ['POST', '/reports/business/sales', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/operations', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/menu', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -78,36 +77,36 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/report-builder/schedules/*', 'none'],
             ['PUT', '/report-builder/schedules/*', 'none'],
             ['DELETE', '/report-builder/schedules/*', 'none'],
-            // Datasets: body `stores` is a list of store codes; empty = global check.
-            ['POST', '/report-datasets/data.daily_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.employee_debriefs/query', 'scoped', ['reports view', 'data entry'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.key_values/query', 'scoped', ['reports view', 'data entry', 'keys handling'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            // Datasets: every store checked; none = global check.
+            ['POST', '/report-datasets/data.daily_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.employee_debriefs/query', 'scoped', ['reports view', 'data entry'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.key_values/query', 'scoped', ['reports view', 'data entry', 'keys handling'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Warehouse and aggregation datasets: the same data the sales, items, financial and cash reports show.
-            ['POST', '/report-datasets/data.daily_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.hourly_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.hourly_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.order_lines/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.summary_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.summary_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.summary_transactions/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.cash/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.financials/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.transactions/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.alta_cogs/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.alta_ingredient_orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.alta_ingredient_usage/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.alta_waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.daily_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.hourly_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.hourly_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.order_lines/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.summary_items/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.summary_sales/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.summary_transactions/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.cash/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.financials/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.transactions/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.alta_cogs/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.alta_ingredient_orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.alta_ingredient_usage/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.alta_waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Goals follow the /stores/*/goals rows; the app-table reports follow their /reports/... rows.
-            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/data.non_negotiables/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.go_to_calls/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.transfers/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.inventory_orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.cleaning_reviews/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.customer_service/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/data.hnr_plus/query', 'scoped', ['reports view'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling'], 'allows_empty' => true],
+            ['POST', '/report-datasets/data.non_negotiables/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.go_to_calls/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.transfers/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.inventory_orders/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.cleaning_reviews/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.customer_service/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/data.hnr_plus/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
 
             // ── Imports ──────────────────────────────────────────────────────
             ['GET', '/manual-import', 'none', ['import data']],
@@ -162,10 +161,10 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             // global Dough and Sauce role, which a scoped rule never sees, so the
             // role is let through by name.
             ['GET', '/stores/*/dough-sauce/daily-plan', 'scoped', ['dough and sauce'], 'roles' => ['Dough and Sauce']],
-            // Every store at once (the weekly report): the stores come from
-            // ?store_ids=a,b and each one must pass, so a worker is refused
+            // Every store at once (the weekly report): each store must pass,
+            // so a worker is refused
             // unless they hold the permission at all of them.
-            ['GET', '/dough-sauce/daily-plans', 'scoped', ['dough and sauce'], 'roles' => ['Dough and Sauce'], 'sources' => ['query' => ['store_ids']]],
+            ['GET', '/dough-sauce/daily-plans', 'scoped', ['dough and sauce'], 'roles' => ['Dough and Sauce']],
             ['GET', '/dough-sauce/ingredients', 'scoped', ['dough and sauce'], 'allows_empty' => true],
             ['GET', '/dough-sauce/recipes', 'none', ['dough and sauce']],
             ['POST', '/dough-sauce/recipes', 'none', ['dough and sauce']],

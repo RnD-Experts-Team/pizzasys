@@ -195,6 +195,126 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allowsWith($specialist, 'GET', '/v1/calendar/feed', ['query' => ['stores' => '03795-00001,03795-00002']], 'Toolbox'));
     }
 
+    public function test_courses_are_built_by_the_training_manager_and_watched_by_everyone(): void
+    {
+        $trainer = User::factory()->create();
+        $trainer->assignRole('Training Manager');
+        $reportsOnly = User::factory()->create();
+        $reportsOnly->givePermissionTo('view course reports');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+
+        // Building and assigning: `manage courses`, held globally.
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'POST', '/v1/courses'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'POST', '/v1/courses/4/lessons/9'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'POST', '/v1/media/video/uploads'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'POST', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42/chunks/0'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'DELETE', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'POST', '/v1/courses/4/assignments'));
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'DELETE', '/v1/course-enrollments/12'));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'POST', '/v1/courses'));
+        $this->assertFalse($this->allows($reportsOnly, 'Toolbox', 'POST', '/v1/courses/4/assignments'));
+
+        // Reports: HQ only.
+        $this->assertTrue($this->allows($trainer, 'Toolbox', 'GET', '/v1/course-reports/4'));
+        $this->assertTrue($this->allows($reportsOnly, 'Toolbox', 'GET', '/v1/course-reports/4/export'));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'GET', '/v1/course-reports/4'));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'GET', '/v1/course-people/7'));
+
+        // The course list and the audience search serve both screens: either permission.
+        $this->assertTrue($this->allows($reportsOnly, 'Toolbox', 'GET', '/v1/courses'));
+        $this->assertTrue($this->allows($reportsOnly, 'Toolbox', 'GET', '/v1/course-audience'));
+        $this->assertFalse($this->allows($reportsOnly, 'Toolbox', 'GET', '/v1/courses/4'));
+        $this->assertFalse($this->allows($manager, 'Toolbox', 'GET', '/v1/courses'));
+
+        // The role given for a store only does not count: the check is global.
+        $atStoreOnly = $this->userWithStoreRole('Training Manager', $this->storeA);
+        $this->assertFalse($this->allows($atStoreOnly, 'Toolbox', 'POST', '/v1/courses'));
+
+        // Learning: any signed-in user; Toolbox hides what is not assigned (404).
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/course-learning'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/course-learning/4'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/lessons/9/progress'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/lessons/9/quiz-attempts'));
+    }
+
+    /**
+     * Every Toolbox course route, against four kinds of caller. Mirrors
+     * ToolboxPizza's CourseRouteMatrixTest (which pins the routes themselves).
+     */
+    public function test_every_course_route_admits_exactly_the_right_people(): void
+    {
+        $manageOnly = User::factory()->create();
+        $manageOnly->givePermissionTo('manage courses');
+        $reportsOnly = User::factory()->create();
+        $reportsOnly->givePermissionTo('view course reports');
+        $plain = User::factory()->create();
+
+        // path => [manage-only, reports-only, plain signed-in user]
+        $matrix = [
+            ['GET', '/v1/courses', [true, true, false]],
+            ['POST', '/v1/courses', [true, false, false]],
+            ['GET', '/v1/courses/4', [true, false, false]],
+            ['POST', '/v1/courses/4', [true, false, false]],
+            ['POST', '/v1/courses/4/lessons', [true, false, false]],
+            ['POST', '/v1/courses/4/lessons/9', [true, false, false]],
+            ['DELETE', '/v1/courses/4/lessons/9', [true, false, false]],
+            ['POST', '/v1/media/video/uploads', [true, false, false]],
+            ['POST', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42/chunks/3', [true, false, false]],
+            ['DELETE', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42', [true, false, false]],
+            ['GET', '/v1/course-audience', [true, true, false]],
+            ['POST', '/v1/courses/4/assignments', [true, false, false]],
+            ['POST', '/v1/course-enrollments/12', [true, false, false]],
+            ['DELETE', '/v1/course-enrollments/12', [true, false, false]],
+            ['GET', '/v1/course-reports/4', [false, true, false]],
+            ['GET', '/v1/course-reports/4/people/7', [false, true, false]],
+            ['GET', '/v1/course-reports/4/export', [false, true, false]],
+            ['GET', '/v1/course-people/7', [false, true, false]],
+            ['GET', '/v1/course-learning', [true, true, true]],
+            ['GET', '/v1/course-learning/4', [true, true, true]],
+            ['POST', '/v1/lessons/9/progress', [true, true, true]],
+            ['POST', '/v1/lessons/9/quiz-attempts', [true, true, true]],
+        ];
+
+        foreach ($matrix as [$method, $path, [$manage, $reports, $anyone]]) {
+            $this->assertSame($manage, $this->allows($manageOnly, 'Toolbox', $method, $path), "manage courses: {$method} {$path}");
+            $this->assertSame($reports, $this->allows($reportsOnly, 'Toolbox', $method, $path), "view course reports: {$method} {$path}");
+            $this->assertSame($anyone, $this->allows($plain, 'Toolbox', $method, $path), "signed-in: {$method} {$path}");
+        }
+
+        // The 22 rules are exactly these: nothing else under the course paths.
+        $courseRules = AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)
+            ->where(fn ($q) => $q->where('path_dsl', 'like', '/v1/course%')
+                ->orWhere('path_dsl', 'like', '/v1/lessons/%')
+                ->orWhere('path_dsl', 'like', '/v1/media/video/%'))
+            ->count();
+        $this->assertSame(22, $courseRules);
+
+        // The renamed paths are gone: nothing active is left under "my/" or the old upload path.
+        $this->assertSame(0, AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)
+            ->where(fn ($q) => $q->where('path_dsl', 'like', '/v1/my/%')->orWhere('path_dsl', 'like', '/v1/course-videos/%'))
+            ->count());
+    }
+
+    public function test_calendar_types_are_read_by_everyone_and_changed_by_the_super_admin_only(): void
+    {
+        $super = User::factory()->create();
+        $super->assignRole('super-admin');
+        $tasks = User::factory()->create();
+        $tasks->assignRole('Calendar Tasks');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+
+        foreach ([$super, $tasks, $manager] as $who) {
+            $this->assertTrue($this->allows($who, 'Toolbox', 'GET', '/v1/calendar/types'));
+        }
+        foreach ([['POST', '/v1/calendar/types'], ['POST', '/v1/calendar/types/3'], ['DELETE', '/v1/calendar/types/3']] as [$method, $path]) {
+            $this->assertTrue($this->allows($super, 'Toolbox', $method, $path), "super admin: $method $path");
+            $this->assertFalse($this->allows($tasks, 'Toolbox', $method, $path), "Calendar Tasks: $method $path");
+            $this->assertFalse($this->allows($manager, 'Toolbox', $method, $path), "Store Manager: $method $path");
+        }
+        // No role holds the permission.
+        $this->assertSame(['super-admin'], Role::whereHas('permissions', fn ($q) => $q->where('name', 'administer calendar types'))->pluck('name')->all());
+    }
+
     public function test_calendar_feeds_store_staff_their_stores_specialists_their_own_layer_everywhere(): void
     {
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
