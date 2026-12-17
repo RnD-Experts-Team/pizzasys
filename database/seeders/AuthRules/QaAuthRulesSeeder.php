@@ -70,6 +70,9 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning/stores/*/tasks/*/complete', 'scoped', ['cleaning specialist']],
             ['POST', '/cleaning/stores/*/tasks/*/uncomplete', 'scoped', ['cleaning specialist']],
             ['GET', '/cleaning/stores/*/tasks/*/history', 'scoped', ['cleaning specialist']],
+            // The task record itself, read by the store that runs it. Head office
+            // reads the same task through '/cleaning/tasks/*' (global) instead.
+            ['GET', '/cleaning/stores/*/tasks/*', 'scoped', ['cleaning specialist']],
             // The manager declares a task will not be done, with a reason: the same
             // hand and the same screen as complete/uncomplete.
             ['POST', '/cleaning/stores/*/tasks/*/not-done', 'scoped', ['cleaning specialist']],
