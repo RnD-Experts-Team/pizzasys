@@ -41,6 +41,15 @@ class RolesAndPermissionsSeeder extends Seeder
         'view complaints',
         'keys handling',
         'data entry',
+        // Perfect Day (added 2026-12-15). `approve reports`: decide a report that waits for an OK from
+        // the role its type names (held at the store, or globally for every store); held by Upper MGMT
+        // (cash pulls, money owed) and Schedule Specialist (employee transfers). `view perfect day
+        // oversight` (no role by seed; the head grants it on the Roles page): Task review of the
+        // templates a role oversees, at the stores where it is held. `review all tasks`: Task review
+        // over every template and store (head, global); may decide any pending approval.
+        'approve reports',
+        'view perfect day oversight',
+        'review all tasks',
         'import data',
 
         // QA
@@ -95,8 +104,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'view course reports',
     ];
 
-    /** Role => permissions it grants. super-admin gets everything. */
-    private const ROLES = [
+    /** Role => permissions it grants. super-admin gets everything. Public: the Data auth rules name these roles. */
+    public const ROLES = [
         'QA Manager' => ['qa audit', 'qa admin'],
         'QA Auditor' => ['qa audit'],
         // Scheduling moved out of Store Manager into its own role (testing, 2026-10-12).
@@ -130,6 +139,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'Training Manager' => ['manage courses', 'view course reports'],
         // Schedule, workbooks and complaints as on live (pizza_auth dump, 2026-11-24).
         'Upper MGMT' => [
+            'approve reports',
             'screens manager',
             'business reports',
             'view schedule',
@@ -137,6 +147,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'create workbooks',
             'view complaints',
         ],
+        // Perfect Day (2026-12-17): handles and OKs the "Employee transfer" reports. Held per store (or
+        // globally for every store); it only decides the reports that wait for it.
+        'Schedule Specialist' => ['approve reports'],
         // Created on the server (pizza_auth dump, 2026-11-24).
         'Specialist' => ['reports view', 'screens manager', 'create workbooks', 'view complaints'],
         // Sees, never edits: every report and analytics screen, all of Maintenance (with
