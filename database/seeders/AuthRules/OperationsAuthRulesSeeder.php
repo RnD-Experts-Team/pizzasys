@@ -27,6 +27,9 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
     private const WRITE = ['manage schedule'];
     private const SKILLS_READ = ['reports view', 'hiring admin', 'hiring specialist', 'employee obsession', 'manage skills'];
     private const SKILLS_WRITE = ['manage skills'];
+    // An employee's absences, on the employee profile: the schedule's readers, plus
+    // whoever can view the employee in Hiring (as for their skills).
+    private const ABSENCES_READ = ['view schedule', 'manage schedule', 'reports view', 'hiring admin', 'hiring specialist', 'employee obsession'];
 
     protected function service(): string
     {
@@ -72,13 +75,15 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/stores/*/shift-assignments/*/cover', 'scoped', self::WRITE],
 
             // ── Absence reasons (one list for every store; edited by the head) ─
-            // Like the calendar feed: a store
+            // Read with ?stores=<store number>, like the calendar feed: a store
             // manager passes for their own store, the head (global) with none.
-            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true],
+            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['query' => ['stores']]],
             // Unscoped, so only a global holder: the head. Workers hold the
             // department role per store only.
             ['POST', '/v1/absence-reasons', 'none', self::WRITE],
             ['POST', '/v1/absence-reasons/*', 'none', self::WRITE],
+            // One employee's absences at the store in the path, for their profile.
+            ['GET', '/v1/stores/*/employees/*/absences', 'scoped', self::ABSENCES_READ],
 
             // ── Availability and time off ────────────────────────────────────
             ['GET', '/v1/stores/*/availability', 'scoped', self::READ],

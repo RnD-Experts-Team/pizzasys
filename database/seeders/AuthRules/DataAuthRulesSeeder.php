@@ -2,15 +2,29 @@
 
 namespace Database\Seeders\AuthRules;
 
+use Database\Seeders\RolesAndPermissionsSeeder;
+
 /**
- * LC_PIZZA_DATA: reports, the data-entry engine (keys, values, due), tags,
- * goals, CSV imports, employee debriefs and dough & sauce recipes.
+ * LC_PIZZA_DATA: reports, the Perfect Day task engine, tags, goals, CSV
+ * imports and dough & sauce recipes.
  */
 class DataAuthRulesSeeder extends AuthRuleSeeder
 {
     protected function service(): string
     {
         return 'Data';
+    }
+
+    /**
+     * Every seeded role: any of them can be a report type's approver or a template's overseer, held
+     * globally for every store. Named on the Perfect Day review and approval rules so a global holder
+     * passes the store check; Data then shows only what that role oversees or approves.
+     *
+     * @return array<int, string>
+     */
+    private function perfectDayRoles(): array
+    {
+        return array_keys(RolesAndPermissionsSeeder::ROLES);
     }
 
     protected function rules(): array
@@ -48,6 +62,9 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/reports/business/orders', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/quality', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/debriefs', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            // Money owed also feeds the single-store Dashboard V1 / DSPR card: `reports view` at a store reads
+            // that store only (body `stores` is the one place the store is read from; "all" needs it globally).
+            ['POST', '/reports/business/money-owed', 'scoped', ['business reports', 'reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer'], 'sources' => ['body' => ['stores']]],
             ['POST', '/reports/business/store-score', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/sales-history', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
 
@@ -119,17 +136,55 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning-review/upload-csv', 'none', ['import data']],
             ['POST', '/customer-service/upload-csv', 'none', ['import data']],
 
-            // ── Engine: key definitions (global) ─────────────────────────────
-            ['GET', '/engine/keys', 'none', ['keys handling']],
-            ['GET', '/engine/keys/**', 'none', ['keys handling']],
-            ['POST', '/engine/keys', 'none', ['keys handling']],
-            ['PUT', '/engine/keys/**', 'none', ['keys handling']],
-            ['PATCH', '/engine/keys/*', 'none', ['keys handling']],
-            ['PATCH', '/engine/keys/*/restore', 'none', ['keys handling']],
-            ['DELETE', '/engine/keys/*', 'none', ['keys handling']],
-            ['DELETE', '/engine/keys/*/force-delete', 'none', ['keys handling']],
+            // ── Engine: Perfect Day task setup (head only) ───────────────────
+            // Templates with steps, choices and help, their triggers per store,
+            // busy days, every store's cash settings (safe fund, float, bank) and supplier order cutoffs.
+            ['GET', '/engine/task-templates', 'none', ['keys handling']],
+            ['GET', '/engine/task-templates/**', 'none', ['keys handling']],
+            ['POST', '/engine/task-templates', 'none', ['keys handling']],
+            ['POST', '/engine/task-templates/*/help', 'none', ['keys handling']],
+            ['PUT', '/engine/task-templates/*', 'none', ['keys handling']],
+            ['PUT', '/engine/task-templates/*/triggers', 'none', ['keys handling']],
+            // The editor's schedule preview: what a trigger draft would make at one store.
+            ['POST', '/engine/task-templates/*/triggers/preview', 'none', ['keys handling']],
+            ['PATCH', '/engine/task-templates/*/restore', 'none', ['keys handling']],
+            ['DELETE', '/engine/task-templates/*', 'none', ['keys handling']],
+            ['DELETE', '/engine/task-help/*', 'none', ['keys handling']],
+            ['GET', '/engine/busy-days', 'none', ['keys handling']],
+            ['POST', '/engine/busy-days', 'none', ['keys handling']],
+            ['DELETE', '/engine/busy-days/*', 'none', ['keys handling']],
+            ['GET', '/engine/cash-settings', 'none', ['keys handling']],
+            ['PUT', '/engine/cash-settings/*', 'none', ['keys handling']],
+            ['GET', '/engine/supplier-schedules', 'none', ['keys handling']],
+            ['PUT', '/engine/supplier-schedules/*', 'none', ['keys handling']],
 
-            // ── Engine: per-store values and due keys ────────────────────────
+            // ── Engine: Perfect Day approvals and task review ────────────────
+            // Priority 0/1 so they win over the /engine/stores/** catch-alls below (10).
+            // Approving or rejecting is decided in the service by the approval role held at
+            // the store; `review all tasks` holders may decide any pending approval, so
+            // they pass here too. Task review: scoped overseers, or the head over every store.
+            // Approvers and overseers are roles the head picks per report type and per template, and
+            // a role held globally counts at every store. A scoped check only sees store-held roles,
+            // so every seeded role is named: one held globally passes here, and Data decides who may
+            // see or decide what (the report type's approval roles, the template's overseer roles).
+            ['GET', '/engine/approvals', 'scoped', ['data entry', 'approve reports', 'review all tasks'], 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => $this->perfectDayRoles()],
+            ['POST', '/engine/stores/*/tasks/*/approve', 'scoped', ['data entry', 'approve reports', 'review all tasks'], 'priority' => 0, 'roles' => $this->perfectDayRoles()],
+            ['POST', '/engine/stores/*/tasks/*/reject', 'scoped', ['data entry', 'approve reports', 'review all tasks'], 'priority' => 0, 'roles' => $this->perfectDayRoles()],
+            // The reporter takes back a report filed by mistake (the service checks they filed it); same permission as skip and reopen.
+            ['POST', '/engine/stores/*/tasks/*/cancel', 'scoped', ['data entry'], 'priority' => 0],
+            // tasks/range matches tasks/* too; keep it on `data entry` only.
+            ['GET', '/engine/stores/*/tasks/range', 'scoped', ['data entry'], 'priority' => 0],
+            // An approver (`approve reports`) opens the report it decides.
+            ['GET', '/engine/stores/*/tasks/*', 'scoped', ['data entry', 'view perfect day oversight', 'approve reports', 'review all tasks'], 'priority' => 1, 'roles' => $this->perfectDayRoles()],
+            ['GET', '/engine/stores/*/tasks/*/steps/*/history', 'scoped', ['data entry', 'view perfect day oversight', 'approve reports', 'review all tasks'], 'priority' => 0, 'roles' => $this->perfectDayRoles()],
+            ['GET', '/engine/oversight', 'scoped', ['view perfect day oversight'], 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => $this->perfectDayRoles()],
+            ['GET', '/engine/oversight/tasks', 'scoped', ['view perfect day oversight'], 'priority' => 0, 'sources' => ['query' => ['stores']], 'roles' => $this->perfectDayRoles()],
+            ['GET', '/engine/oversight/all', 'none', ['review all tasks'], 'priority' => 0],
+            ['GET', '/engine/oversight/all/tasks', 'none', ['review all tasks'], 'priority' => 0],
+
+            // ── Engine: per-store Perfect Day tasks ──────────────────────────
+            // Covers /engine/stores/{store}/tasks/** (list, steps, complete, skip,
+            // reopen, cancel, snooze, report), /engine/stores/{store}/cash-settings and /engine/stores/{store}/supplier-schedules.
             ['GET', '/engine/stores/**', 'scoped', ['data entry']],
             ['POST', '/engine/stores/**', 'scoped', ['data entry']],
 
@@ -145,16 +200,6 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stores/*/goals', 'scoped', ['keys handling']],
             ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling']],
             ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling']],
-
-            // ── Employee debriefs (written by whoever does data entry) ───────
-            ['GET', '/stores/*/employee-debriefs', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/employee-debriefs/range', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/employee-debriefs/types', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/employee-debriefs/employee/*', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/employee-debriefs/*', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],
-            ['POST', '/stores/*/employee-debriefs', 'scoped', ['data entry']],
-            ['POST', '/stores/*/employee-debriefs/bulk', 'scoped', ['data entry']],
-            ['DELETE', '/stores/*/employee-debriefs/*', 'scoped', ['data entry']],
 
             // ── Dough & sauce (b-dashboard-pizza/docs/DOUGH-SAUCE-ACCESS.md) ─
             // Only `dough and sauce`: workers hold it per store, the head through the
@@ -180,6 +225,24 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/stores/*/dough-sauce/daily-plans'],
             // Replaced by the /reports/business/* sections.
             ['POST', '/reports/multi-dashboard'],
+            // Old data-entry keys, replaced by Perfect Day task templates (2026-12-17).
+            ['GET', '/engine/keys'],
+            ['GET', '/engine/keys/**'],
+            ['POST', '/engine/keys'],
+            ['PUT', '/engine/keys/**'],
+            ['PATCH', '/engine/keys/*'],
+            ['PATCH', '/engine/keys/*/restore'],
+            ['DELETE', '/engine/keys/*'],
+            ['DELETE', '/engine/keys/*/force-delete'],
+            // Old employee debriefs, replaced by the Perfect Day "Employee note" report (2026-12-17).
+            ['GET', '/stores/*/employee-debriefs'],
+            ['GET', '/stores/*/employee-debriefs/range'],
+            ['GET', '/stores/*/employee-debriefs/types'],
+            ['GET', '/stores/*/employee-debriefs/employee/*'],
+            ['GET', '/stores/*/employee-debriefs/*'],
+            ['POST', '/stores/*/employee-debriefs'],
+            ['POST', '/stores/*/employee-debriefs/bulk'],
+            ['DELETE', '/stores/*/employee-debriefs/*'],
         ];
     }
 }
