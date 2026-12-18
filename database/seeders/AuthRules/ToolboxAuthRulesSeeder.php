@@ -161,7 +161,14 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/media/video/uploads', 'none', ['manage courses']],
             ['POST', '/v1/media/video/uploads/*/chunks/*', 'none', ['manage courses']],
             ['DELETE', '/v1/media/video/uploads/*', 'none', ['manage courses']],
+            // Redo a lesson video's 360p/480p/720p copies.
+            ['POST', '/v1/courses/*/lessons/*/transcode', 'none', ['manage courses']],
             ['POST', '/v1/courses/*/assignments', 'none', ['manage courses']],
+            // Course types: the reports filter by type too, so either permission reads.
+            ['GET', '/v1/course-types', 'none', ['manage courses', 'view course reports']],
+            ['POST', '/v1/course-types', 'none', ['manage courses']],
+            ['POST', '/v1/course-types/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/course-types/*', 'none', ['manage courses']],
             ['POST', '/v1/course-enrollments/*', 'none', ['manage courses']],
             ['DELETE', '/v1/course-enrollments/*', 'none', ['manage courses']],
 
@@ -179,6 +186,8 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/lessons/*/quiz-attempts', 'none'],
             // No rule for GET /media/course-videos/*: it is outside auth.token.store
             // (a <video> tag sends no bearer) and is protected by a signed URL.
+            // Nor for POST /transcode/course-videos/*: the transcoding server's
+            // callback, outside auth.token.store, guarded by a one-time path secret.
 
             // ── Report datasets (outside /v1). No store is the global check.
             // Tickets reuse the
