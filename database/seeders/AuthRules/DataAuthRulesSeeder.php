@@ -147,6 +147,8 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/engine/task-templates/*/triggers', 'none', ['keys handling']],
             // The editor's schedule preview: what a trigger draft would make at one store.
             ['POST', '/engine/task-templates/*/triggers/preview', 'none', ['keys handling']],
+            // The numbers a "Yesterday's number missed its limit" trigger can check.
+            ['GET', '/engine/trigger-metrics', 'none', ['keys handling']],
             ['PATCH', '/engine/task-templates/*/restore', 'none', ['keys handling']],
             ['DELETE', '/engine/task-templates/*', 'none', ['keys handling']],
             ['DELETE', '/engine/task-help/*', 'none', ['keys handling']],
@@ -185,6 +187,16 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             // ── Engine: per-store Perfect Day tasks ──────────────────────────
             // Covers /engine/stores/{store}/tasks/** (list, steps, complete, skip,
             // reopen, cancel, snooze, report), /engine/stores/{store}/cash-settings and /engine/stores/{store}/supplier-schedules.
+            // "Leave a task": anyone doing data entry at the store leaves one; Data lets only the one who
+            // left it change or withdraw it.
+            ['GET', '/engine/stores/*/handovers', 'scoped', ['data entry']],
+            ['POST', '/engine/stores/*/handovers', 'scoped', ['data entry']],
+            ['PATCH', '/engine/stores/*/handovers/*', 'scoped', ['data entry']],
+            ['DELETE', '/engine/stores/*/handovers/*', 'scoped', ['data entry']],
+            // An employee's shift ratings and notes on their profile: whoever can view the employee
+            // (reports, or Hiring's employee view), at their stores. Priority 1 wins over the catch-all.
+            ['GET', '/engine/stores/*/employees/*/ratings', 'scoped', ['reports view', 'hiring admin', 'hiring specialist', 'employee obsession']],
+
             ['GET', '/engine/stores/**', 'scoped', ['data entry']],
             ['POST', '/engine/stores/**', 'scoped', ['data entry']],
 

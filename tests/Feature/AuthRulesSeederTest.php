@@ -382,6 +382,35 @@ class AuthRulesSeederTest extends TestCase
         $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/sales', $body(['03795-00001']), 'Data'));
     }
 
+    public function test_tasks_are_left_by_data_entry_and_ratings_read_by_whoever_views_the_employee(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $scheduler = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $atA = ['store_id' => '03795-00001'];
+        $atB = ['store_id' => '03795-00002'];
+
+        // Leave a task: data entry at the store, every method.
+        foreach ([['GET', ''], ['POST', ''], ['PATCH', '/9'], ['DELETE', '/9']] as [$method, $tail]) {
+            $this->assertTrue($this->allows($manager, 'Data', $method, '/engine/stores/03795-00001/handovers'.$tail, $atA), "{$method} handovers");
+            $this->assertFalse($this->allows($manager, 'Data', $method, '/engine/stores/03795-00002/handovers'.$tail, $atB), "{$method} handovers at another store");
+            $this->assertFalse($this->allows($hiring, 'Data', $method, '/engine/stores/03795-00001/handovers'.$tail, $atA), "{$method} handovers by hiring");
+        }
+
+        // An employee's ratings: reports view or Hiring's employee view, at their store.
+        $ratings = '/engine/stores/03795-00001/employees/7/ratings';
+        $this->assertTrue($this->allows($manager, 'Data', 'GET', $ratings, $atA));
+        $this->assertTrue($this->allows($hiring, 'Data', 'GET', $ratings, $atA));
+        $this->assertFalse($this->allows($scheduler, 'Data', 'GET', $ratings, $atA), 'the schedule alone does not open the employee record');
+        $this->assertFalse($this->allows($hiring, 'Data', 'GET', '/engine/stores/03795-00002/employees/7/ratings', $atB));
+
+        // The limit metrics are task setup: the head's (keys handling held globally), not a store manager's.
+        $head = User::factory()->create();
+        $head->givePermissionTo('keys handling');
+        $this->assertTrue($this->allows($head, 'Data', 'GET', '/engine/trigger-metrics'));
+        $this->assertFalse($this->allows($manager, 'Data', 'GET', '/engine/trigger-metrics', $atA));
+    }
+
     public function test_overseers_held_globally_reach_task_review_at_every_store(): void
     {
         $both = ['query' => ['stores' => '03795-00001,03795-00002']];
