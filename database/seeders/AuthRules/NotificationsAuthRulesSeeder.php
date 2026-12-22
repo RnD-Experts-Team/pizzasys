@@ -32,6 +32,13 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/unseen', 'none', [], 'priority' => 0],
             ['POST', '/announcements/mark-seen', 'none'],
 
+            // ── Announcements: replies and comment moderation ───────────────
+            // Any signed-in user reads a comment's replies.
+            ['GET', '/announcements/announcement/comments/*/replies', 'none'],
+            // Deleting someone else's comment: super admin only. NotificationsPizza
+            // refuses this route when no rule matches, so it must stay listed.
+            ['DELETE', '/announcements/admin/comments/*', 'none', [], 'roles' => ['super-admin']],
+
             // ── Notifications: filtered to the caller ────────────────────────
             ['GET', '/notifications', 'none'],
             ['GET', '/notifications/unread', 'none'],
