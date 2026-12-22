@@ -19,7 +19,7 @@ class HiringAuthRulesSeeder extends AuthRuleSeeder
             // ── Employees ────────────────────────────────────────────────────
             // Unified calendar feed (birthdays, last days, hiring needs): store staff
             // their own stores; the hiring specialists, holding their role globally, every store.
-            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'hiring specialist', 'hiring admin', 'employee obsession'], 'sources' => ['query' => ['stores']], 'roles' => ['Hiring Manager', 'Hiring Specialist', 'Employee Obsession']],
+            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'hiring specialist', 'hiring admin', 'employee obsession'], 'roles' => ['Hiring Manager', 'Hiring Specialist', 'Employee Obsession']],
             ['GET', '/v1/employees', 'scoped', ['employee obsession', 'hiring specialist', 'hiring admin', 'reports view', 'cleaning specialist'], 'allows_empty' => true],
             ['GET', '/v1/stores/*/employees', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession']],
             ['GET', '/v1/stores/*/employees/*', 'scoped', ['reports view', 'hiring admin', 'hiring specialist', 'employee obsession']],
@@ -32,18 +32,18 @@ class HiringAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/v1/reference-catalog', 'none', ['hiring admin']],
 
             // ── Report builder datasets (contract v1) ────────────────────────
-            // Body `stores` is a list of store codes; empty = global check. The
+            // Every store checked; none = global check. The
             // pay dataset has its own rule and the pay-edit permissions (hiring
             // admin and specialist), not the wider roster ones.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/hiring.employees/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/hiring.status_changes/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/hiring.pay/query', 'scoped', ['hiring admin', 'hiring specialist'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
+            ['POST', '/report-datasets/hiring.employees/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/hiring.status_changes/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/hiring.pay/query', 'scoped', ['hiring admin', 'hiring specialist'], 'allows_empty' => true],
             // Each of these takes the permissions of the endpoint that shows the same data.
-            ['POST', '/report-datasets/hiring.metrics/query', 'scoped', ['import data'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
-            ['POST', '/report-datasets/hiring.hiring_requests/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/hiring.separation_requests/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/hiring.shirt_milestones/query', 'scoped', ['reports view', 'employee obsession'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/hiring.metrics/query', 'scoped', ['import data'], 'allows_empty' => true],
+            ['POST', '/report-datasets/hiring.hiring_requests/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/hiring.separation_requests/query', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/hiring.shirt_milestones/query', 'scoped', ['reports view', 'employee obsession'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
 
             // ── Hiring and separation requests ───────────────────────────────
             ['GET', '/v1/requests', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true],
@@ -56,7 +56,7 @@ class HiringAuthRulesSeeder extends AuthRuleSeeder
             // ── Manager dashboard and labor reports ──────────────────────────
             ['GET', '/v1/stores/*/manager-dashboard/*', 'scoped', ['reports view'], 'roles' => ['Department Viewer']],
             ['GET', '/v1/stores/*/labor/*', 'scoped', ['reports view'], 'roles' => ['Department Viewer']],
-            // Business Reports: the labor report for stores[] over a range (each store checked; none → global).
+            // Business Reports: the labor report for many stores over a range (each store checked; none → global).
             ['GET', '/v1/reports/labor', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Payroll per store-week for Business Reports' final labor.
             ['GET', '/v1/reports/payroll-weeks', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],

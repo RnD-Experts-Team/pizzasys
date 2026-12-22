@@ -90,6 +90,52 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allows($head, 'Operations', 'DELETE', '/v1/skills/3'));
     }
 
+    public function test_call_offs_and_covers_are_the_managers_and_the_reasons_list_is_the_heads(): void
+    {
+        // Scheduling is its own role: held per store by the worker, and also
+        // globally by the head.
+        $manager = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $head->assignRole('Scheduling Handler');
+        $atA = ['storeId' => '03795-00001'];
+        $atB = ['storeId' => '03795-00002'];
+
+        // Call off, undo and cover: whoever manages the schedule, at their stores.
+        foreach ([['POST', 'call-off'], ['DELETE', 'call-off'], ['POST', 'cover']] as [$method, $action]) {
+            $path = "/v1/stores/03795-00001/shift-assignments/12/{$action}";
+
+            $this->assertTrue($this->allows($manager, 'Operations', $method, $path, $atA), "{$method} {$action}");
+            $this->assertFalse($this->allows($manager, 'Operations', $method, "/v1/stores/03795-00002/shift-assignments/12/{$action}", $atB), "{$method} {$action} at another store");
+            $this->assertFalse($this->allows($hiring, 'Operations', $method, $path, $atA), "{$method} {$action} by hiring");
+        }
+
+        // An employee's absences: the schedule's readers and Hiring's employee view, at their store.
+        $absences = '/v1/stores/03795-00001/employees/7/absences';
+        $employeeObsession = $this->userWithStoreRole('Employee Obsession', $this->storeA);
+        $this->assertTrue($this->allows($manager, 'Operations', 'GET', $absences, $atA));
+        $this->assertTrue($this->allows($hiring, 'Operations', 'GET', $absences, $atA));
+        $this->assertTrue($this->allows($employeeObsession, 'Operations', 'GET', $absences, $atA));
+        $this->assertFalse($this->allows($manager, 'Operations', 'GET', '/v1/stores/03795-00002/employees/7/absences', $atB));
+        $this->assertFalse($this->allows($hiring, 'Operations', 'GET', '/v1/stores/03795-00002/employees/7/absences', $atB));
+
+        // Reading the list needs the store in ?stores=; the head may ask with none.
+        $list = fn ($actor, array $stores) => $this->allowsWith($actor, 'GET', '/v1/absence-reasons', ['query' => ['stores' => $stores]], 'Operations');
+
+        $this->assertTrue($list($manager, ['03795-00001']));
+        $this->assertFalse($list($manager, ['03795-00002']));
+        $this->assertFalse($list($manager, []), 'no store: a global holder only');
+        $this->assertFalse($list($hiring, ['03795-00001']));
+        $this->assertTrue($list($head, []));
+
+        // Changing the list is unscoped (`none`): the head only.
+        foreach ([['POST', '/v1/absence-reasons'], ['POST', '/v1/absence-reasons/3']] as [$method, $path]) {
+            $this->assertFalse($this->allows($manager, 'Operations', $method, $path), "{$method} {$path} by a manager");
+            $this->assertFalse($this->allowsWith($manager, $method, $path, ['query' => ['stores' => ['03795-00001']]], 'Operations'), "{$method} {$path} by a manager with a store");
+            $this->assertTrue($this->allows($head, 'Operations', $method, $path), "{$method} {$path} by the head");
+        }
+    }
+
     public function test_locked_maintenance_notes_are_mos_only(): void
     {
         $mos = $this->userWithStoreRole('MOS', $this->storeA);
@@ -326,6 +372,99 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allowsWith($plain, 'GET', '/announcements/calendar/feed', $both, 'Notifications'));
     }
 
+    public function test_a_store_manager_reads_money_owed_for_their_own_store_only(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $body = fn ($stores) => ['body' => ['stores' => $stores]];
+
+        $this->assertTrue($this->allowsWith($manager, 'POST', '/reports/business/money-owed', $body(['03795-00001']), 'Data'), 'own store');
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/money-owed', $body(['03795-00001', '03795-00002']), 'Data'), 'another store too');
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/money-owed', $body(['03795-00002']), 'Data'), 'another store');
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/money-owed', $body('all'), 'Data'), 'every store');
+        // The store is read from the body only: naming it elsewhere opens nothing.
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/money-owed', ['query' => ['stores' => '03795-00001'], 'body' => ['stores' => ['03795-00002']]], 'Data'));
+        // The other business sections stay Business Reports only.
+        $this->assertFalse($this->allowsWith($manager, 'POST', '/reports/business/sales', $body(['03795-00001']), 'Data'));
+    }
+
+    public function test_tasks_are_left_by_data_entry_and_ratings_read_by_whoever_views_the_employee(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
+        $scheduler = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $atA = ['store_id' => '03795-00001'];
+        $atB = ['store_id' => '03795-00002'];
+
+        // Leave a task: data entry at the store, every method.
+        foreach ([['GET', ''], ['POST', ''], ['PATCH', '/9'], ['DELETE', '/9']] as [$method, $tail]) {
+            $this->assertTrue($this->allows($manager, 'Data', $method, '/engine/stores/03795-00001/handovers'.$tail, $atA), "{$method} handovers");
+            $this->assertFalse($this->allows($manager, 'Data', $method, '/engine/stores/03795-00002/handovers'.$tail, $atB), "{$method} handovers at another store");
+            $this->assertFalse($this->allows($hiring, 'Data', $method, '/engine/stores/03795-00001/handovers'.$tail, $atA), "{$method} handovers by hiring");
+        }
+
+        // An employee's ratings: reports view or Hiring's employee view, at their store.
+        $ratings = '/engine/stores/03795-00001/employees/7/ratings';
+        $this->assertTrue($this->allows($manager, 'Data', 'GET', $ratings, $atA));
+        $this->assertTrue($this->allows($hiring, 'Data', 'GET', $ratings, $atA));
+        $this->assertFalse($this->allows($scheduler, 'Data', 'GET', $ratings, $atA), 'the schedule alone does not open the employee record');
+        $this->assertFalse($this->allows($hiring, 'Data', 'GET', '/engine/stores/03795-00002/employees/7/ratings', $atB));
+
+        // The limit metrics are task setup: the head's (keys handling held globally), not a store manager's.
+        $head = User::factory()->create();
+        $head->givePermissionTo('keys handling');
+        $this->assertTrue($this->allows($head, 'Data', 'GET', '/engine/trigger-metrics'));
+        $this->assertFalse($this->allows($manager, 'Data', 'GET', '/engine/trigger-metrics', $atA));
+    }
+
+    public function test_overseers_held_globally_reach_task_review_at_every_store(): void
+    {
+        $both = ['query' => ['stores' => '03795-00001,03795-00002']];
+
+        foreach (['Specialist', 'Cleaning Specialist'] as $role) {
+            $global = User::factory()->create();
+            $global->assignRole($role);
+
+            $this->assertTrue($this->allowsWith($global, 'GET', '/engine/oversight', $both, 'Data'), "$role (global): Task review counts");
+            $this->assertTrue($this->allowsWith($global, 'GET', '/engine/oversight/tasks', $both, 'Data'), "$role (global): the tasks behind them");
+            $this->assertTrue($this->allows($global, 'Data', 'GET', '/engine/stores/03795-00002/tasks/7', ['store_id' => '03795-00002']), "$role (global): open a task");
+            // Every store at once stays the head's (`review all tasks`).
+            $this->assertFalse($this->allowsWith($global, 'GET', '/engine/oversight/all', [], 'Data'), "$role (global): not the all-stores view");
+        }
+
+        // Held for store A only: A's review, not B's.
+        $atA = $this->userWithStoreRole('Specialist', $this->storeA);
+        $this->assertFalse($this->allowsWith($atA, 'GET', '/engine/oversight', $both, 'Data'));
+
+        // No role at all: nothing.
+        $this->assertFalse($this->allowsWith(User::factory()->create(), 'GET', '/engine/oversight', $both, 'Data'));
+    }
+
+    public function test_approvers_held_globally_reach_the_approvals_at_every_store(): void
+    {
+        $both = ['query' => ['stores' => '03795-00001,03795-00002']];
+        $atB = ['path' => ['store_id' => '03795-00002']];
+
+        foreach (['Upper MGMT', 'Schedule Specialist'] as $role) {
+            $global = User::factory()->create();
+            $global->assignRole($role);
+
+            $this->assertTrue($this->allowsWith($global, 'GET', '/engine/approvals', $both, 'Data'), "$role (global): the approvals list");
+            $this->assertTrue($this->allows($global, 'Data', 'POST', '/engine/stores/03795-00002/tasks/7/approve', ['store_id' => '03795-00002']), "$role (global): approve");
+            $this->assertTrue($this->allows($global, 'Data', 'POST', '/engine/stores/03795-00002/tasks/7/reject', ['store_id' => '03795-00002']), "$role (global): reject");
+            $this->assertTrue($this->allows($global, 'Data', 'GET', '/engine/stores/03795-00002/tasks/7', ['store_id' => '03795-00002']), "$role (global): open the report");
+
+            // Held for store A only: store A, not B.
+            $atA = $this->userWithStoreRole($role, $this->storeA);
+            $this->assertTrue($this->allowsWith($atA, 'GET', '/engine/approvals', ['query' => ['stores' => '03795-00001']], 'Data'), "$role at A: A's approvals");
+            $this->assertFalse($this->allowsWith($atA, 'GET', '/engine/approvals', $both, 'Data'), "$role at A: not B's");
+            $this->assertFalse($this->allowsWith($atA, 'POST', '/engine/stores/03795-00002/tasks/7/approve', $atB, 'Data'), "$role at A: not approving at B");
+        }
+
+        // Nobody else.
+        $plain = User::factory()->create();
+        $this->assertFalse($this->allowsWith($plain, 'GET', '/engine/approvals', $both, 'Data'));
+    }
+
     public function test_global_dough_and_sauce_specialist_passes_scoped_dough_routes(): void
     {
         $specialist = User::factory()->create();
@@ -401,12 +540,119 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allowsWith($head, 'GET', '/tickets/analytics', []));
     }
 
+    public function test_the_drive_thru_and_timed_visits_are_the_drive_thru_permission_only(): void
+    {
+        // The permission comes through a role held at a store.
+        Role::create(['name' => 'Drive Thru Operator', 'guard_name' => 'web'])->givePermissionTo('drive thru');
+        $holder = $this->userWithStoreRole('Drive Thru Operator', $this->storeA);
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $store = ['storeId' => '03795-00001'];
+
+        foreach (['/tokens/drive-thru', '/tokens/visit', '/tokens/visit/12/extend'] as $path) {
+            $this->assertTrue($this->allows($holder, 'Screens', 'POST', '/03795-00001' . $path, $store), "holder at A: $path");
+            // Only at the stores where the role is held.
+            $this->assertFalse($this->allows($holder, 'Screens', 'POST', '/03795-00002' . $path, ['storeId' => '03795-00002']), "holder at B: $path");
+            // Store managers lose the Drive Thru: it is the permission's alone.
+            $this->assertFalse($this->allows($manager, 'Screens', 'POST', '/03795-00001' . $path, $store), "manager: $path");
+        }
+
+        // Store managers keep their untimed screens.
+        $this->assertTrue($this->allows($manager, 'Screens', 'POST', '/03795-00001/tokens/supervisor', $store));
+    }
+
+    public function test_the_media_library_across_stores_is_screens_media_at_every_store_named(): void
+    {
+        $holder = $this->userWithStoreRole('Screens Media', $this->storeA);
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Screens Media', $this->storeA);
+        $head->storeRoles()->attach(Role::findByName('Screens Media')->id, ['store_id' => $this->storeB->id, 'is_active' => true]);
+        $head->assignRole('Screens Media');
+
+        $a = ['03795-00001'];
+        $ab = ['03795-00001', '03795-00002'];
+        $calls = fn (array $stores) => [
+            ['GET', '/media-library', ['query' => ['stores' => $stores]]],
+            ['POST', '/media-library/uploads', ['body' => ['stores' => $stores]]],
+            ['POST', '/media-library/uploads/9b2f6a52-3c1e-4c55-9a1d-2f0f1c7e8a10/complete', ['body' => ['stores' => $stores]]],
+            ['POST', '/media-library/media/primary', ['body' => ['stores' => $stores]]],
+            ['DELETE', '/media-library/media', ['body' => ['stores' => $stores]]],
+        ];
+
+        foreach ($calls($a) as [$method, $path, $ctx]) {
+            $this->assertTrue($this->allowsWith($holder, $method, $path, $ctx, 'Screens'), "holder at A: $method $path");
+            $this->assertFalse($this->allowsWith($manager, $method, $path, $ctx, 'Screens'), "store manager: $method $path");
+            $this->assertFalse($this->allowsWith($holder, $method, $path, [], 'Screens'), "no store: $method $path");
+        }
+        foreach ($calls($ab) as [$method, $path, $ctx]) {
+            // One store the holder lacks refuses the whole request.
+            $this->assertFalse($this->allowsWith($holder, $method, $path, $ctx, 'Screens'), "holder at A+B: $method $path");
+            $this->assertTrue($this->allowsWith($head, $method, $path, $ctx, 'Screens'), "head at A+B: $method $path");
+        }
+
+        // A store named anywhere but the endpoint's own field does not count.
+        $this->assertFalse($this->allowsWith($holder, 'GET', '/media-library', ['header' => ['X-Store-Id' => '03795-00001']], 'Screens'));
+
+        $chunk = '/media-library/uploads/9b2f6a52-3c1e-4c55-9a1d-2f0f1c7e8a10/chunks/3';
+        $this->assertTrue($this->allowsWith($holder, 'POST', $chunk, ['query' => ['store' => '03795-00001']], 'Screens'));
+        $this->assertFalse($this->allowsWith($holder, 'POST', $chunk, ['query' => ['store' => '03795-00002']], 'Screens'));
+    }
+
     public function test_employee_tokens_match_no_rule(): void
     {
         $employee = Employee::create(['id' => 501, 'first_name' => 'Sam', 'last_name' => 'Lee', 'active' => true, 'password' => 'secret']);
 
         $this->assertFalse($this->allows($employee, 'Toolbox', 'GET', '/v1/tickets'));
         $this->assertFalse($this->allows($employee, 'Operations', 'GET', '/v1/health'));
+    }
+
+    public function test_perfect_day_approvals_and_task_review_follow_their_own_permissions(): void
+    {
+        Role::create(['name' => 'Shift Leader', 'guard_name' => 'web'])->givePermissionTo('approve reports');
+        Role::create(['name' => 'Area Coach', 'guard_name' => 'web'])->givePermissionTo('view perfect day oversight');
+        Role::create(['name' => 'Task Auditor', 'guard_name' => 'web'])->givePermissionTo('review all tasks');
+        $approver = $this->userWithStoreRole('Shift Leader', $this->storeA);
+        $coach = $this->userWithStoreRole('Area Coach', $this->storeA);
+        $auditor = $this->userWithStoreRole('Task Auditor', $this->storeA);
+        $auditor->assignRole('Task Auditor');
+        $worker = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $atA = ['path' => ['store_id' => '03795-00001']];
+        $queryA = ['query' => ['stores' => ['03795-00001']]];
+        $queryB = ['query' => ['stores' => ['03795-00002']]];
+        $d = fn ($actor, string $method, string $path, array $ctx = []) => $this->allowsWith($actor, $method, $path, $ctx, 'Data');
+
+        // Approvers decide at their store without `data entry`, and cannot do the manager's work.
+        foreach (['approve', 'reject'] as $action) {
+            $this->assertTrue($d($approver, 'POST', "/engine/stores/03795-00001/tasks/5/{$action}", $atA), $action);
+            $this->assertFalse($d($approver, 'POST', "/engine/stores/03795-00002/tasks/5/{$action}", ['path' => ['store_id' => '03795-00002']]), "{$action} elsewhere");
+            $this->assertFalse($d($coach, 'POST', "/engine/stores/03795-00001/tasks/5/{$action}", $atA), "{$action} by an overseer");
+        }
+        $this->assertTrue($d($approver, 'GET', '/engine/approvals', $queryA));
+        $this->assertFalse($d($approver, 'GET', '/engine/approvals', $queryB));
+        $this->assertFalse($d($approver, 'GET', '/engine/approvals', []), 'no store, no list');
+        $this->assertFalse($d($approver, 'POST', '/engine/stores/03795-00001/tasks/5/complete', $atA));
+        $this->assertTrue($d($worker, 'POST', '/engine/stores/03795-00001/tasks/5/complete', $atA));
+        // `data entry` opens the route too; Data's service then decides by the approval role held at the store.
+        $this->assertTrue($d($worker, 'POST', '/engine/stores/03795-00001/tasks/5/approve', $atA));
+
+        // Overseers read the counts and the drill-down at their stores; nothing else, and not the head's twins.
+        $this->assertTrue($d($coach, 'GET', '/engine/oversight', $queryA));
+        $this->assertTrue($d($coach, 'GET', '/engine/oversight/tasks', $queryA));
+        $this->assertFalse($d($coach, 'GET', '/engine/oversight', $queryB));
+        $this->assertFalse($d($coach, 'GET', '/engine/oversight/all', []));
+        $this->assertFalse($d($coach, 'GET', '/engine/oversight/all/tasks', $queryA));
+        $this->assertTrue($d($coach, 'GET', '/engine/stores/03795-00001/tasks/5', $atA));
+        $this->assertTrue($d($coach, 'GET', '/engine/stores/03795-00001/tasks/5/steps/2/history', $atA));
+        $this->assertFalse($d($coach, 'GET', '/engine/stores/03795-00001/tasks/range', $atA), 'the day list stays with data entry');
+        $this->assertFalse($d($coach, 'GET', '/engine/stores/03795-00001/tasks', $atA));
+        $this->assertTrue($d($worker, 'GET', '/engine/stores/03795-00001/tasks/range', $atA));
+        $this->assertFalse($d($worker, 'GET', '/engine/oversight', $queryA));
+
+        // The head's review over every store is unscoped: global `review all tasks` only.
+        $this->assertTrue($d($auditor, 'GET', '/engine/oversight/all'));
+        $this->assertTrue($d($auditor, 'GET', '/engine/oversight/all/tasks'));
+        $this->assertFalse($d($coach, 'GET', '/engine/oversight/all/tasks'));
+        $this->assertFalse($d($worker, 'GET', '/engine/oversight/all'));
+        $this->assertTrue($d($auditor, 'GET', '/engine/stores/03795-00001/tasks/5/steps/2/history', $atA));
     }
 
     private function userWithStoreRole(string $role, Store $store): User

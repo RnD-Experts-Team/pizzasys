@@ -16,10 +16,10 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
     protected function rules(): array
     {
         return [
-            // ── Camera audits (the dashboard sends the store as X-Store-Id) ──
+            // ── Camera audits ───────────────────────────────────────────────
             // Unified calendar feed (cleaning, dough): store staff their own stores; the
             // cleaning / dough / QA specialists, holding their role globally, every store.
-            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'sources' => ['query' => ['stores']], 'roles' => ['Cleaning Specialist', 'Dough and Sauce', 'QA Manager', 'QA Auditor']],
+            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'roles' => ['Cleaning Specialist', 'Dough and Sauce', 'QA Manager', 'QA Auditor']],
             ['GET', '/camera-forms', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true],
             ['POST', '/camera-forms', 'scoped', ['qa audit'], 'allows_empty' => true],
             ['GET', '/camera-forms/*', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -37,10 +37,10 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             // ── Report builder datasets (each has its own literal route) ─────
             // The catalog is code, the same for everyone; each dataset reuses the
             // permissions of the list endpoint that already shows the same data.
-            // The body's `stores` are store codes; an empty list is head office.
+            // No store is head office.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/audit.cleaning/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
-            ['POST', '/report-datasets/audit.evaluations/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'sources' => ['body' => ['stores']], 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/audit.cleaning/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/report-datasets/audit.evaluations/query', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
 
             // ── QA catalog: entities and categories ──────────────────────────
             ['GET', '/entities', 'none', ['qa audit', 'qa admin'], 'roles' => ['Department Viewer']],
@@ -90,7 +90,7 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             // a scoped rule never sees, so the role is let through by name.
             ['GET', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
             ['POST', '/cleaning/stores/*/feedback', 'scoped', ['cleaning specialist'], 'roles' => ['Cleaning Specialist']],
-            // Marking one read carries no store in the path: the dashboard's X-Store-Id
+            // Marking one read carries no store in the path: a store sent
             // gets the per-store check, and the global role holder passes by name.
             ['POST', '/cleaning/feedback/*/read', 'scoped', ['cleaning specialist'], 'allows_empty' => true, 'roles' => ['Cleaning Specialist']],
 
@@ -104,7 +104,7 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/cleaning/inspection-items', 'none', ['cleaning specialist']],
             ['PUT', '/cleaning/inspection-items/*', 'none', ['cleaning specialist']],
             ['DELETE', '/cleaning/inspection-items/*', 'none', ['cleaning specialist']],
-            // Store managers read their store's evaluations ("My Store" tab, X-Store-Id).
+            // Store managers read their store's evaluations ("My Store" tab).
             ['GET', '/cleaning/evaluations', 'scoped', ['cleaning specialist'], 'allows_empty' => true],
             ['POST', '/cleaning/evaluations', 'none', ['cleaning specialist']],
             ['POST', '/cleaning/evaluations/finalize', 'none', ['cleaning specialist']],

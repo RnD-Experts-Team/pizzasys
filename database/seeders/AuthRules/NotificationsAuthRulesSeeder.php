@@ -24,6 +24,8 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/*', 'none', ['manage announcements']],
             ['PUT', '/announcements/*', 'none', ['manage announcements']],
             ['DELETE', '/announcements/*', 'none', ['manage announcements']],
+            // Files (PDF/Word/Excel) attached to a post: only writers add them.
+            ['POST', '/announcements/media/document', 'none', ['manage announcements']],
 
             // ── Announcements: the caller's own feed ─────────────────────────
             // GET /announcements/* (admin show) also matches these two paths, so

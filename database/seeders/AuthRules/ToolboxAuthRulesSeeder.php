@@ -116,9 +116,9 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/workbooks/*/rows/*/visibility', 'none'],
 
             // ── Calendar ─────────────────────────────────────────────────────
-            // The unified feed: stores=a,b in the query, each one checked (policy all).
+            // The unified feed: each store checked (policy all).
             // The task specialists hold no store role, so their role is let through by name.
-            ['GET', '/v1/calendar/feed', 'scoped', ['reports view'], 'sources' => ['query' => ['stores']], 'roles' => ['Calendar Tasks']],
+            ['GET', '/v1/calendar/feed', 'scoped', ['reports view'], 'roles' => ['Calendar Tasks']],
             // Creating a TASK: only who holds `create calendar tasks` globally (the
             // Calendar Tasks role: chosen specialists). Store managers never do.
             ['POST', '/v1/calendar/tasks', 'none', ['create calendar tasks']],
@@ -169,7 +169,14 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/media/video/uploads', 'none', ['manage courses']],
             ['POST', '/v1/media/video/uploads/*/chunks/*', 'none', ['manage courses']],
             ['DELETE', '/v1/media/video/uploads/*', 'none', ['manage courses']],
+            // Redo a lesson video's 360p/480p/720p copies.
+            ['POST', '/v1/courses/*/lessons/*/transcode', 'none', ['manage courses']],
             ['POST', '/v1/courses/*/assignments', 'none', ['manage courses']],
+            // Course types: the reports filter by type too, so either permission reads.
+            ['GET', '/v1/course-types', 'none', ['manage courses', 'view course reports']],
+            ['POST', '/v1/course-types', 'none', ['manage courses']],
+            ['POST', '/v1/course-types/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/course-types/*', 'none', ['manage courses']],
             ['POST', '/v1/course-enrollments/*', 'none', ['manage courses']],
             ['DELETE', '/v1/course-enrollments/*', 'none', ['manage courses']],
 
@@ -189,13 +196,14 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             // (a <video> tag sends no bearer) and is protected by a signed URL.
             // Nor for POST /transcode/course-videos/*: the transcoding server's
             // callback, proved by the secret in its URL and our project key.
+            // callback, outside auth.token.store, guarded by a one-time path secret.
 
-            // ── Report datasets (outside /v1). Body `stores` is a list of store
-            // codes; an empty list is the global check. Tickets reuse the
+            // ── Report datasets (outside /v1). No store is the global check.
+            // Tickets reuse the
             // permission of the store queue. Breaks are not offered: they belong
             // to a user, not a store.
             ['GET', '/report-datasets', 'none'],
-            ['POST', '/report-datasets/toolbox.tickets/query', 'scoped', ['view tickets'], 'allows_empty' => true, 'sources' => ['body' => ['stores']]],
+            ['POST', '/report-datasets/toolbox.tickets/query', 'scoped', ['view tickets'], 'allows_empty' => true],
         ];
     }
 
