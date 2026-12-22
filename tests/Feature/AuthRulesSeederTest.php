@@ -267,6 +267,11 @@ class AuthRulesSeederTest extends TestCase
             ['POST', '/v1/courses/4/lessons', [true, false, false]],
             ['POST', '/v1/courses/4/lessons/9', [true, false, false]],
             ['DELETE', '/v1/courses/4/lessons/9', [true, false, false]],
+            ['POST', '/v1/courses/4/lessons/9/transcode', [true, false, false]],
+            ['GET', '/v1/course-types', [true, true, false]],
+            ['POST', '/v1/course-types', [true, false, false]],
+            ['POST', '/v1/course-types/3', [true, false, false]],
+            ['DELETE', '/v1/course-types/3', [true, false, false]],
             ['POST', '/v1/media/video/uploads', [true, false, false]],
             ['POST', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42/chunks/3', [true, false, false]],
             ['DELETE', '/v1/media/video/uploads/2f6a1c3e-9b7d-4e2a-8c1f-5d3b7a9e0c42', [true, false, false]],
@@ -290,13 +295,13 @@ class AuthRulesSeederTest extends TestCase
             $this->assertSame($anyone, $this->allows($plain, 'Toolbox', $method, $path), "signed-in: {$method} {$path}");
         }
 
-        // The 22 rules are exactly these: nothing else under the course paths.
+        // The 27 rules are exactly these: nothing else under the course paths.
         $courseRules = AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)
             ->where(fn ($q) => $q->where('path_dsl', 'like', '/v1/course%')
                 ->orWhere('path_dsl', 'like', '/v1/lessons/%')
                 ->orWhere('path_dsl', 'like', '/v1/media/video/%'))
             ->count();
-        $this->assertSame(22, $courseRules);
+        $this->assertSame(27, $courseRules);
 
         // The renamed paths are gone: nothing active is left under "my/" or the old upload path.
         $this->assertSame(0, AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)

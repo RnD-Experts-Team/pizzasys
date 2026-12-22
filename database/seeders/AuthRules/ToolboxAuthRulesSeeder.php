@@ -157,6 +157,14 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/courses/*/lessons', 'none', ['manage courses']],
             ['POST', '/v1/courses/*/lessons/*', 'none', ['manage courses']],
             ['DELETE', '/v1/courses/*/lessons/*', 'none', ['manage courses']],
+            // Ask the transcoding server again for a video lesson's lower qualities.
+            ['POST', '/v1/courses/*/lessons/*/transcode', 'none', ['manage courses']],
+            // The course "Type" list (Meeting, Training, …): read by either
+            // permission (the list filter), changed by `manage courses`.
+            ['GET', '/v1/course-types', 'none', ['manage courses', 'view course reports']],
+            ['POST', '/v1/course-types', 'none', ['manage courses']],
+            ['POST', '/v1/course-types/*', 'none', ['manage courses']],
+            ['DELETE', '/v1/course-types/*', 'none', ['manage courses']],
             // Video upload, the NotificationsPizza way: start, chunks, cancel.
             ['POST', '/v1/media/video/uploads', 'none', ['manage courses']],
             ['POST', '/v1/media/video/uploads/*/chunks/*', 'none', ['manage courses']],
@@ -187,6 +195,7 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             // No rule for GET /media/course-videos/*: it is outside auth.token.store
             // (a <video> tag sends no bearer) and is protected by a signed URL.
             // Nor for POST /transcode/course-videos/*: the transcoding server's
+            // callback, proved by the secret in its URL and our project key.
             // callback, outside auth.token.store, guarded by a one-time path secret.
 
             // ── Report datasets (outside /v1). No store is the global check.
