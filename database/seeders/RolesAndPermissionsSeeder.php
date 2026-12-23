@@ -51,6 +51,11 @@ class RolesAndPermissionsSeeder extends Seeder
         'view perfect day oversight',
         'review all tasks',
         'import data',
+        // Store and manager KPI (added 2026-12-23). `dispute store score`: dispute a line of the
+        // store's weekly score, at the stores where it is held. `manage kpi`: decide disputes and
+        // see and set everything the period KPI is worked out from (global).
+        'dispute store score',
+        'manage kpi',
 
         // QA
         'qa audit',
@@ -119,6 +124,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'create workbooks',
             'screens user',
             'manage skills',
+            'dispute store score',
         ],
         'Hiring Manager' => ['hiring specialist', 'hiring admin'],
         'Hiring Specialist' => ['hiring specialist'],
@@ -137,6 +143,9 @@ class RolesAndPermissionsSeeder extends Seeder
         // Builds, assigns and reports on courses. Assign it to the user directly
         // (global), not for a store: every courses rule checks it globally.
         'Training Manager' => ['manage courses', 'view course reports'],
+        // Responsible for the store and manager KPI. Assign it to the user directly
+        // (global), not for a store: every KPI rule checks it globally.
+        'KPI Specialist' => ['manage kpi'],
         // Schedule, workbooks and complaints as on live (pizza_auth dump, 2026-11-24).
         'Upper MGMT' => [
             'approve reports',
