@@ -46,6 +46,8 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/reports/non-negotiable-reports/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/go-to/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/cleaning-review/*/*', 'scoped', ['reports view']],
+            // Also opened from a store's row on Business Reports.
+            ['GET', '/reports/goer-review/*/*', 'scoped', ['reports view', 'business reports'], 'roles' => ['Department Viewer']],
             ['GET', '/reports/portioning/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/customer-service/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/transfer-in-out/*/*', 'scoped', ['reports view']],
@@ -61,6 +63,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/reports/business/menu', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/orders', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/quality', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/reports/business/goer-reviews', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/debriefs', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Money owed also feeds the single-store Dashboard V1 / DSPR card: `reports view` at a store reads
             // that store only (body `stores` is the one place the store is read from; "all" needs it globally).
@@ -135,6 +138,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/hnr-plus/upload-csv', 'none', ['import data']],
             ['POST', '/cleaning-review/upload-csv', 'none', ['import data']],
             ['POST', '/customer-service/upload-csv', 'none', ['import data']],
+            ['POST', '/goer-reviews/upload', 'none', ['import data']],
 
             // ── Engine: Perfect Day task setup (head only) ───────────────────
             // Templates with steps, choices and help, their triggers per store,
