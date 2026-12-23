@@ -493,6 +493,39 @@ class AuthRulesSeederTest extends TestCase
         $this->assertFalse($this->allows($worker, 'QA', 'GET', '/stores/03795-00002/dough-sauce/plan', ['store_id' => '03795-00002']));
     }
 
+    public function test_managers_dispute_their_own_stores_score_and_only_the_kpi_specialist_runs_the_kpi(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $specialist = User::factory()->create();
+        $specialist->assignRole('KPI Specialist');
+        $atA = ['store_id' => '03795-00001'];
+        $atB = ['store_id' => '03795-00002'];
+
+        $this->assertTrue($this->allows($manager, 'Data', 'GET', '/stores/03795-00001/kpi/2026/12', $atA + ['year' => '2026', 'period' => '12']));
+        $this->assertTrue($this->allows($manager, 'Data', 'POST', '/stores/03795-00001/score-disputes', $atA));
+        $this->assertFalse($this->allows($manager, 'Data', 'GET', '/stores/03795-00002/kpi/2026/12', $atB));
+        $this->assertFalse($this->allows($manager, 'Data', 'POST', '/stores/03795-00002/score-disputes', $atB));
+
+        foreach ([
+            ['GET', '/score-disputes', []],
+            ['PUT', '/score-disputes/5/decision', []],
+            ['GET', '/kpi/people', []],
+            ['GET', '/kpi/2026/12', []],
+            ['PUT', '/kpi/2026/12/weeks', []],
+            ['PUT', '/kpi/2026/12/store-of-month', []],
+            ['PUT', '/kpi/2026/12/doublers', []],
+            ['PUT', '/kpi/weeks/2026-11-03/stores/03795-00001/managers', $atA],
+            ['GET', '/kpi/2026/12/flex-suggestions', []],
+            ['GET', '/kpi/2026/12/payments', []],
+            ['POST', '/kpi/2026/12/payments', []],
+            ['POST', '/kpi/flex-days', []],
+            ['DELETE', '/kpi/flex-days/3', []],
+        ] as [$method, $path, $params]) {
+            $this->assertTrue($this->allows($specialist, 'Data', $method, $path, $params), "{$method} {$path} by the specialist");
+            $this->assertFalse($this->allows($manager, 'Data', $method, $path, $params), "{$method} {$path} by a manager");
+        }
+    }
+
     public function test_all_stores_daily_plans_needs_every_listed_store(): void
     {
         $specialist = User::factory()->create();

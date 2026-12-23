@@ -213,6 +213,25 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling']],
             ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling']],
 
+            // ── Store and manager KPI ────────────────────────────────────────
+            // A store reads its own KPI like its dashboard; only its managers dispute its score.
+            ['GET', '/stores/*/kpi/*/*', 'scoped', ['reports view'], 'roles' => ['Department Viewer']],
+            ['POST', '/stores/*/score-disputes', 'scoped', ['dispute store score']],
+            // Every store and person, and everything decided or picked by hand: whoever runs the KPI.
+            ['GET', '/score-disputes', 'none', ['manage kpi']],
+            ['PUT', '/score-disputes/*/decision', 'none', ['manage kpi']],
+            ['GET', '/kpi/people', 'none', ['manage kpi']],
+            ['GET', '/kpi/*/*', 'none', ['manage kpi']],
+            ['PUT', '/kpi/*/*/weeks', 'none', ['manage kpi']],
+            ['PUT', '/kpi/*/*/store-of-month', 'none', ['manage kpi']],
+            ['PUT', '/kpi/*/*/doublers', 'none', ['manage kpi']],
+            ['PUT', '/kpi/weeks/*/stores/*/managers', 'none', ['manage kpi']],
+            ['GET', '/kpi/*/*/flex-suggestions', 'none', ['manage kpi']],
+            ['GET', '/kpi/*/*/payments', 'none', ['manage kpi']],
+            ['POST', '/kpi/*/*/payments', 'none', ['manage kpi']],
+            ['POST', '/kpi/flex-days', 'none', ['manage kpi']],
+            ['DELETE', '/kpi/flex-days/*', 'none', ['manage kpi']],
+
             // ── Dough & sauce (b-dashboard-pizza/docs/DOUGH-SAUCE-ACCESS.md) ─
             // Only `dough and sauce`: workers hold it per store, the head through the
             // global Dough and Sauce role, which a scoped rule never sees, so the
