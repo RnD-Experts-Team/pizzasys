@@ -24,6 +24,8 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/*', 'none', ['manage announcements']],
             ['PUT', '/announcements/*', 'none', ['manage announcements']],
             ['DELETE', '/announcements/*', 'none', ['manage announcements']],
+            // Names of the people a "specific users" post is for (the composer, when editing).
+            ['GET', '/announcements/*/recipients', 'none', ['manage announcements']],
             // Files (PDF/Word/Excel) attached to a post: only writers add them.
             ['POST', '/announcements/media/document', 'none', ['manage announcements']],
 
@@ -46,6 +48,9 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/notifications/unread', 'none'],
             ['POST', '/notifications/read-all', 'none'],
             ['POST', '/notifications/*/read', 'none'],
+            // Browser push: any signed-in user turns it on/off for their own browser.
+            ['POST', '/notifications/push-tokens', 'none'],
+            ['DELETE', '/notifications/push-tokens', 'none'],
             ['GET', '/broadcasting/auth', 'none'],
             ['POST', '/broadcasting/auth', 'none'],
         ];
