@@ -192,6 +192,9 @@ class ToolboxAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/course-learning/*', 'none'],
             ['POST', '/v1/lessons/*/progress', 'none'],
             ['POST', '/v1/lessons/*/quiz-attempts', 'none'],
+            // The course library: public courses anyone signed in can start.
+            ['GET', '/v1/course-library', 'none'],
+            ['POST', '/v1/course-library/*/start', 'none'],
             // No rule for GET /media/course-videos/*: it is outside auth.token.store
             // (a <video> tag sends no bearer) and is protected by a signed URL.
             // Nor for POST /transcode/course-videos/*: the transcoding server's

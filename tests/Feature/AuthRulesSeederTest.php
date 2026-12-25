@@ -244,6 +244,8 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/course-learning/4'));
         $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/lessons/9/progress'));
         $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/lessons/9/quiz-attempts'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'GET', '/v1/course-library'));
+        $this->assertTrue($this->allows($manager, 'Toolbox', 'POST', '/v1/course-library/4/start'));
     }
 
     /**
@@ -287,6 +289,8 @@ class AuthRulesSeederTest extends TestCase
             ['GET', '/v1/course-learning/4', [true, true, true]],
             ['POST', '/v1/lessons/9/progress', [true, true, true]],
             ['POST', '/v1/lessons/9/quiz-attempts', [true, true, true]],
+            ['GET', '/v1/course-library', [true, true, true]],
+            ['POST', '/v1/course-library/4/start', [true, true, true]],
         ];
 
         foreach ($matrix as [$method, $path, [$manage, $reports, $anyone]]) {
@@ -295,13 +299,13 @@ class AuthRulesSeederTest extends TestCase
             $this->assertSame($anyone, $this->allows($plain, 'Toolbox', $method, $path), "signed-in: {$method} {$path}");
         }
 
-        // The 27 rules are exactly these: nothing else under the course paths.
+        // The 29 rules are exactly these: nothing else under the course paths.
         $courseRules = AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)
             ->where(fn ($q) => $q->where('path_dsl', 'like', '/v1/course%')
                 ->orWhere('path_dsl', 'like', '/v1/lessons/%')
                 ->orWhere('path_dsl', 'like', '/v1/media/video/%'))
             ->count();
-        $this->assertSame(27, $courseRules);
+        $this->assertSame(29, $courseRules);
 
         // The renamed paths are gone: nothing active is left under "my/" or the old upload path.
         $this->assertSame(0, AuthRule::query()->where('service', 'Toolbox')->where('is_active', true)
