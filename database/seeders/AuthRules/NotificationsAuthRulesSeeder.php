@@ -24,6 +24,8 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/*', 'none', ['manage announcements']],
             ['PUT', '/announcements/*', 'none', ['manage announcements']],
             ['DELETE', '/announcements/*', 'none', ['manage announcements']],
+            // Names of the people a "specific users" post is for (the composer, when editing).
+            ['GET', '/announcements/*/recipients', 'none', ['manage announcements']],
 
             // ── Announcements: the caller's own feed ─────────────────────────
             // GET /announcements/* (admin show) also matches these two paths, so
@@ -44,6 +46,9 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/notifications/unread', 'none'],
             ['POST', '/notifications/read-all', 'none'],
             ['POST', '/notifications/*/read', 'none'],
+            // Browser push: any signed-in user turns it on/off for their own browser.
+            ['POST', '/notifications/push-tokens', 'none'],
+            ['DELETE', '/notifications/push-tokens', 'none'],
             ['GET', '/broadcasting/auth', 'none'],
             ['POST', '/broadcasting/auth', 'none'],
         ];
