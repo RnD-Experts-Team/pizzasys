@@ -26,6 +26,8 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['DELETE', '/announcements/*', 'none', ['manage announcements']],
             // Names of the people a "specific users" post is for (the composer, when editing).
             ['GET', '/announcements/*/recipients', 'none', ['manage announcements']],
+            // Files (PDF/Word/Excel) attached to a post: only writers add them.
+            ['POST', '/announcements/media/document', 'none', ['manage announcements']],
 
             // ── Announcements: the caller's own feed ─────────────────────────
             // GET /announcements/* (admin show) also matches these two paths, so
