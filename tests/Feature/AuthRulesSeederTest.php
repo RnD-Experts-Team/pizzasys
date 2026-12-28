@@ -715,6 +715,45 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($d($auditor, 'GET', '/engine/stores/03795-00001/tasks/5/steps/2/history', $atA));
     }
 
+    public function test_store_profiles_are_edited_by_the_mos_read_by_store_managers_and_costs_are_mos_only(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $mos = $this->userWithStoreRole('MOS', $this->storeA);
+        $a = '/stores/03795-00001';
+        $b = '/stores/03795-00002';
+        $at = fn (string $store) => ['store' => $store];
+
+        foreach (["$a/profile", "$a/equipment/5", "$a/equipment/5/issues"] as $path) {
+            $this->assertTrue($this->allows($manager, 'Maintenance', 'GET', $path, $at('03795-00001')), "manager: $path");
+            $this->assertTrue($this->allows($mos, 'Maintenance', 'GET', $path, $at('03795-00001')), "mos: $path");
+        }
+        $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', "$b/profile", $at('03795-00002')));
+        $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', "$a/equipment/5/costs", $at('03795-00001')));
+        $this->assertTrue($this->allows($mos, 'Maintenance', 'GET', "$a/equipment/5/costs", $at('03795-00001')));
+
+        $writes = [
+            ['PUT', '/providers/internet'], ['POST', '/equipment'], ['PATCH', '/equipment/5'], ['DELETE', '/equipment/5'],
+            ['POST', '/equipment/5/move'], ['POST', '/equipment/5/replace'], ['POST', '/equipment/5/photos'], ['DELETE', '/equipment/5/photos/7'],
+        ];
+        foreach ($writes as [$method, $path]) {
+            $this->assertTrue($this->allows($mos, 'Maintenance', $method, $a.$path, $at('03795-00001')), "mos: $method $path");
+            $this->assertFalse($this->allows($mos, 'Maintenance', $method, $b.$path, $at('03795-00002')), "mos elsewhere: $method $path");
+            $this->assertFalse($this->allows($manager, 'Maintenance', $method, $a.$path, $at('03795-00001')), "manager: $method $path");
+        }
+
+        // A move needs the store it goes to as well as the one it leaves.
+        $move = fn (string $to) => ['path' => ['store' => '03795-00001'], 'body' => ['store' => $to]];
+        $this->assertFalse($this->allowsWith($mos, 'POST', "$a/equipment/5/move", $move('03795-00002')));
+        $both = $this->userWithStoreRole('MOS', $this->storeA);
+        $both->storeRoles()->attach(Role::findByName('MOS')->id, ['store_id' => $this->storeB->id, 'is_active' => true]);
+        $this->assertTrue($this->allowsWith($both, 'POST', "$a/equipment/5/move", $move('03795-00002')));
+
+        foreach (['/utility-providers', '/equipment-types'] as $path) {
+            $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', $path), "manager: $path");
+            $this->assertFalse($this->allows($mos, 'Maintenance', 'PATCH', "$path/3"), "worker renames: $path");
+        }
+    }
+
     private function userWithStoreRole(string $role, Store $store): User
     {
         $user = User::factory()->create();
