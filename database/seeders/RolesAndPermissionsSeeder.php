@@ -70,6 +70,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'hiring specialist',
         'hiring admin',
         'employee obsession',
+        // Every active employee's weekly paystub at the stores where it is held. Added 2026-12-28.
+        'paystubs view',
 
         // Notifications, Screens, Maintenance, Inventory
         'manage announcements',
@@ -125,6 +127,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'screens user',
             'manage skills',
             'dispute store score',
+            'paystubs view',
         ],
         'Hiring Manager' => ['hiring specialist', 'hiring admin'],
         'Hiring Specialist' => ['hiring specialist'],

@@ -68,6 +68,11 @@ class HiringAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/employee-metrics', 'none', ['import data']],
             ['POST', '/v1/employee-metrics/import', 'none', ['import data']],
 
+            // ── Paystubs: pay data, so its own permission (Store Manager), not the wider reports view ─
+            ['GET', '/v1/stores/*/paystubs', 'scoped', ['paystubs view']],
+            ['GET', '/v1/stores/*/paystubs/zip', 'scoped', ['paystubs view']],
+            ['GET', '/v1/stores/*/paystubs/*/pdf', 'scoped', ['paystubs view']],
+
             // ── Shirts: store queue (store managers per store, EO everywhere) ─
             ['GET', '/v1/store-shirt-milestones', 'scoped', ['reports view', 'employee obsession'], 'allows_empty' => true],
             ['GET', '/v1/stores/*/shirt-milestones', 'scoped', ['reports view', 'employee obsession']],

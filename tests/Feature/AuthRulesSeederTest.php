@@ -748,4 +748,17 @@ class AuthRulesSeederTest extends TestCase
 
         return $authorized;
     }
+
+    public function test_paystubs_are_for_the_stores_own_manager(): void
+    {
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $worker = $this->userWithStoreRole('Dough and Sauce', $this->storeA);
+
+        foreach (['', '/zip', '/7/pdf'] as $path) {
+            $this->assertTrue($this->allows($manager, 'Hiring', 'GET', '/v1/stores/03795-00001/paystubs'.$path, ['storeId' => '03795-00001']));
+            $this->assertFalse($this->allows($manager, 'Hiring', 'GET', '/v1/stores/03795-00002/paystubs'.$path, ['storeId' => '03795-00002']));
+            // `reports view` alone never opens pay.
+            $this->assertFalse($this->allows($worker, 'Hiring', 'GET', '/v1/stores/03795-00001/paystubs'.$path, ['storeId' => '03795-00001']));
+        }
+    }
 }
