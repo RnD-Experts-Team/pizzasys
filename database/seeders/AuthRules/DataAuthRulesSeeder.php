@@ -229,6 +229,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['PUT', '/kpi/*/*/weeks', 'none', ['manage kpi']],
             ['PUT', '/kpi/*/*/store-of-month', 'none', ['manage kpi']],
             ['PUT', '/kpi/*/*/doublers', 'none', ['manage kpi']],
+            ['PUT', '/kpi/*/*/lc-audit-amounts', 'none', ['manage kpi']],
             ['PUT', '/kpi/weeks/*/stores/*/managers', 'none', ['manage kpi']],
             ['GET', '/kpi/*/*/flex-suggestions', 'none', ['manage kpi']],
             ['GET', '/kpi/*/*/payments', 'none', ['manage kpi']],

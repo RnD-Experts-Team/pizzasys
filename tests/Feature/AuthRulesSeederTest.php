@@ -518,6 +518,7 @@ class AuthRulesSeederTest extends TestCase
             ['PUT', '/kpi/2026/12/weeks', []],
             ['PUT', '/kpi/2026/12/store-of-month', []],
             ['PUT', '/kpi/2026/12/doublers', []],
+            ['PUT', '/kpi/2026/12/lc-audit-amounts', []],
             ['PUT', '/kpi/weeks/2026-11-03/stores/03795-00001/managers', $atA],
             ['GET', '/kpi/2026/12/flex-suggestions', []],
             ['GET', '/kpi/2026/12/payments', []],
