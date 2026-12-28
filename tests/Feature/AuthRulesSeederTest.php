@@ -635,6 +635,28 @@ class AuthRulesSeederTest extends TestCase
         $this->assertFalse($this->allowsWith($holder, 'POST', $chunk, ['query' => ['store' => '03795-00002']], 'Screens'));
     }
 
+    public function test_playback_flags_are_reported_by_screens_users_and_heard_by_hq_only(): void
+    {
+        $specialist = $this->userWithStoreRole('Specialist', $this->storeA);
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $head = $this->userWithStoreRole('Specialist', $this->storeA);
+        $head->assignRole('Specialist');
+        $store = ['storeId' => '03795-00001'];
+        $stores = ['query' => ['stores' => ['03795-00001']]];
+
+        // The page of anyone using the screens at the store reports its own flag.
+        $this->assertTrue($this->allows($specialist, 'Screens', 'POST', '/03795-00001/usage/playback', $store));
+        $this->assertTrue($this->allows($manager, 'Screens', 'POST', '/03795-00001/usage/playback', $store));
+        $this->assertFalse($this->allows($specialist, 'Screens', 'POST', '/03795-00002/usage/playback', ['storeId' => '03795-00002']));
+
+        // The flags and the recordings are for HQ: holding the permission at a store is not enough.
+        foreach (['/usage/playback', '/usage/playback/clip'] as $path) {
+            $this->assertTrue($this->allowsWith($head, 'GET', $path, $stores, 'Screens'), "head: $path");
+            $this->assertFalse($this->allowsWith($specialist, 'GET', $path, $stores, 'Screens'), "store specialist: $path");
+            $this->assertFalse($this->allowsWith($manager, 'GET', $path, $stores, 'Screens'), "store manager: $path");
+        }
+    }
+
     public function test_employee_tokens_match_no_rule(): void
     {
         $employee = Employee::create(['id' => 501, 'first_name' => 'Sam', 'last_name' => 'Lee', 'active' => true, 'password' => 'secret']);
