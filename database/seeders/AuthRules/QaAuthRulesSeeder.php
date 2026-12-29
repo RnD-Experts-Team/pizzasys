@@ -19,7 +19,7 @@ class QaAuthRulesSeeder extends AuthRuleSeeder
             // ── Camera audits ───────────────────────────────────────────────
             // Unified calendar feed (cleaning, dough): store staff their own stores; the
             // cleaning / dough / QA specialists, holding their role globally, every store.
-            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'roles' => ['Cleaning Specialist', 'Dough and Sauce', 'QA Manager', 'QA Auditor']],
+            ['GET', '/cleaning/calendar/feed', 'scoped', ['reports view', 'cleaning specialist', 'dough and sauce', 'qa audit'], 'roles' => ['Cleaning Specialist', 'Dough and Sauce']],
             ['GET', '/camera-forms', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true],
             ['POST', '/camera-forms', 'scoped', ['qa audit'], 'allows_empty' => true],
             ['GET', '/camera-forms/*', 'scoped', ['qa audit', 'reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],

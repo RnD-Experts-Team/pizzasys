@@ -119,7 +119,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/report-datasets/data.alta_ingredient_usage/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.alta_waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Goals follow the /stores/*/goals rows; the app-table reports follow their /reports/... rows.
-            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling'], 'allows_empty' => true],
+            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling', 'manage goals'], 'allows_empty' => true],
             ['POST', '/report-datasets/data.non_negotiables/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.go_to_calls/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.transfers/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -159,10 +159,10 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/engine/busy-days', 'none', ['keys handling']],
             ['POST', '/engine/busy-days', 'none', ['keys handling']],
             ['DELETE', '/engine/busy-days/*', 'none', ['keys handling']],
-            ['GET', '/engine/cash-settings', 'none', ['keys handling']],
-            ['PUT', '/engine/cash-settings/*', 'none', ['keys handling']],
-            ['GET', '/engine/supplier-schedules', 'none', ['keys handling']],
-            ['PUT', '/engine/supplier-schedules/*', 'none', ['keys handling']],
+            ['GET', '/engine/cash-settings', 'none', ['keys handling', 'manage cash settings']],
+            ['PUT', '/engine/cash-settings/*', 'none', ['keys handling', 'manage cash settings']],
+            ['GET', '/engine/supplier-schedules', 'none', ['keys handling', 'manage supplier schedules']],
+            ['PUT', '/engine/supplier-schedules/*', 'none', ['keys handling', 'manage supplier schedules']],
 
             // ── Engine: Perfect Day approvals and task review ────────────────
             // Priority 0/1 so they win over the /engine/stores/** catch-alls below (10).
@@ -209,13 +209,13 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/tags', 'none', ['keys handling']],
             ['DELETE', '/tags/bulk', 'none', ['keys handling']],
             ['DELETE', '/tags/*', 'none', ['keys handling']],
-            ['GET', '/goal-metrics', 'none', ['keys handling']],
-            ['POST', '/goal-metrics', 'none', ['keys handling']],
-            ['DELETE', '/goal-metrics/*', 'none', ['keys handling']],
-            ['GET', '/stores/*/goals', 'scoped', ['keys handling']],
-            ['POST', '/stores/*/goals', 'scoped', ['keys handling']],
-            ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling']],
-            ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling']],
+            ['GET', '/goal-metrics', 'none', ['keys handling', 'manage goals']],
+            ['POST', '/goal-metrics', 'none', ['keys handling', 'manage goals']],
+            ['DELETE', '/goal-metrics/*', 'none', ['keys handling', 'manage goals']],
+            ['GET', '/stores/*/goals', 'scoped', ['keys handling', 'manage goals']],
+            ['POST', '/stores/*/goals', 'scoped', ['keys handling', 'manage goals']],
+            ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling', 'manage goals']],
+            ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling', 'manage goals']],
 
             // ── Store and manager KPI ────────────────────────────────────────
             // A store reads its own KPI like its dashboard; only its managers dispute its score.

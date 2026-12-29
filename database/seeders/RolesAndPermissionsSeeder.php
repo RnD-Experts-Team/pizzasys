@@ -39,7 +39,14 @@ class RolesAndPermissionsSeeder extends Seeder
         // The Complaints and Employee Feedback cards on DSPR V1 and Business Reports (held
         // globally, or at the store shown). No role holds it yet (2026-11-07).
         'view complaints',
+        // Perfect Day task setup, tags and goals (head). The three below each open one part of it on its
+        // own (2026-12-29), for the specialist who runs that part: every store's cash settings, the
+        // supplier order schedules, and the goals with their metrics. The first two, and the goal metrics, are
+        // checked globally.
         'keys handling',
+        'manage cash settings',
+        'manage supplier schedules',
+        'manage goals',
         'data entry',
         // Perfect Day (added 2026-12-15). `approve reports`: decide a report that waits for an OK from
         // the role its type names (held at the store, or globally for every store); held by Upper MGMT
@@ -57,7 +64,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'dispute store score',
         'manage kpi',
 
-        // QA
+        // QA. No role holds `qa audit` or `qa admin` since the QA Manager and QA Auditor roles were
+        // dropped (2026-12-29): camera forms are read with `reports view`, changed by the super admin.
         'qa audit',
         'qa admin',
         // Creating, replacing and deleting QA custom reports. No role holds it: blocked for
@@ -75,6 +83,8 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // Notifications, Screens, Maintenance, Inventory
         'manage announcements',
+        // Deleting someone else's comment. No role holds it: the super admin only.
+        'moderate comments',
         'screens user',
         'screens manager',
         // The Drive Thru (ScreensPizza), and TIMED visits to the store's other stations:
@@ -113,9 +123,6 @@ class RolesAndPermissionsSeeder extends Seeder
 
     /** Role => permissions it grants. super-admin gets everything. Public: the Data auth rules name these roles. */
     public const ROLES = [
-        'QA Manager' => ['qa audit', 'qa admin'],
-        'QA Auditor' => ['qa audit'],
-        // Scheduling moved out of Store Manager into its own role (testing, 2026-10-12).
         'Store Manager' => [
             'reports view',
             'data entry',
@@ -125,6 +132,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'view tickets',
             'create workbooks',
             'screens user',
+            // Store managers run their own store's schedule (2026-12-29; the Scheduling Handler role is gone).
+            'view schedule',
+            'manage schedule',
             'manage skills',
             'dispute store score',
             'paystubs view',
@@ -133,19 +143,21 @@ class RolesAndPermissionsSeeder extends Seeder
         'Hiring Specialist' => ['hiring specialist'],
         'MOS' => ['mos'],
         'Employee Obsession' => ['employee obsession'],
-        'Inventory Handler' => ['inventory handling'],
-        'Screens User' => ['screens user'],
+        // Also held globally: the item list and supplier schedules are checked globally.
+        'Inventory Handler' => ['inventory handling', 'manage supplier schedules'],
         // Assign it for each store the person sends media to (or globally for the head).
         'Screens Media' => ['screens media'],
         'Cleaning Specialist' => ['cleaning specialist'],
         'Dough and Sauce' => ['dough and sauce', 'reports view', 'data entry', 'inventory handling'],
-        'Scheduling Handler' => ['view schedule', 'manage schedule', 'manage skills'],
+        // Writes announcements. Assign it to the user directly (global).
+        'Announcements' => ['manage announcements'],
         // Given to the specialists who may create calendar tasks — assign it to the
         // user directly (global), not for a store: the rule checks it globally.
         'Calendar Tasks' => ['create calendar tasks'],
         // Builds, assigns and reports on courses. Assign it to the user directly
         // (global), not for a store: every courses rule checks it globally.
-        'Training Manager' => ['manage courses', 'view course reports'],
+        // Held per store as well for `manage skills` (rating employees).
+        'Training Manager' => ['manage courses', 'view course reports', 'manage skills'],
         // Responsible for the store and manager KPI. Assign it to the user directly
         // (global), not for a store: every KPI rule checks it globally.
         'KPI Specialist' => ['manage kpi'],
@@ -159,11 +171,26 @@ class RolesAndPermissionsSeeder extends Seeder
             'create workbooks',
             'view complaints',
         ],
-        // Perfect Day (2026-12-17): handles and OKs the "Employee transfer" reports. Held per store (or
-        // globally for every store); it only decides the reports that wait for it.
-        'Schedule Specialist' => ['approve reports'],
-        // Created on the server (pizza_auth dump, 2026-11-24).
-        'Specialist' => ['reports view', 'screens manager', 'create workbooks', 'view complaints'],
+        // Runs scheduling for every store, and handles and OKs the "Employee transfer" reports of
+        // Perfect Day. Held per store and globally: skills and absence reasons are checked globally.
+        'Schedule Specialist' => ['view schedule', 'manage schedule', 'manage skills', 'approve reports'],
+
+        // Head office specialists (2026-12-29): `Specialist` is what they all share, held at their
+        // stores, plus one role for the job. They no longer hold Store Manager.
+        'Specialist' => ['reports view', 'business reports', 'view complaints', 'create workbooks'],
+        // Leads scheduling and people at the stores they are given.
+        'Staffing Specialist' => ['view schedule', 'manage schedule', 'manage skills', 'view tickets'],
+        'Store Performance' => ['view perfect day oversight', 'manage skills', 'screens manager'],
+        // Also held globally: cash settings are checked globally.
+        'Cash Specialist' => ['manage cash settings', 'approve reports'],
+        'Finance Specialist' => ['paystubs view'],
+        // Also held globally: the goal metrics are checked globally.
+        'Sales Manager' => ['manage goals', 'drive thru', 'screens media'],
+        // The shared access is enough for these jobs; the role names them for tasks and announcements.
+        'Customer Service Specialist' => [],
+        'Pricing Specialist' => [],
+        'Third-Party Specialist' => [],
+
         // Sees, never edits: every report and analytics screen, all of Maintenance (with
         // Sensors) and all of Inventory, at every store. Granted by name on each read rule
         // (`roles` in the AuthRules seeders), never on a write; assign it globally, with

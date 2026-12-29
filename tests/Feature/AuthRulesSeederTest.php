@@ -56,6 +56,69 @@ class AuthRulesSeederTest extends TestCase
         $this->assertSame(['qa admin'], $rows->firstWhere('is_active', true)->permissions_any);
     }
 
+    public function test_no_rule_names_roles_without_a_permission(): void
+    {
+        // Such a rule is open to every signed-in user: the roles only add to the permissions.
+        $open = AuthRule::where('is_active', true)->get()
+            ->filter(fn ($rule) => !empty($rule->roles_any) && empty($rule->permissions_any))
+            ->map(fn ($rule) => "{$rule->service} {$rule->method} {$rule->path_dsl}")->values()->all();
+
+        $this->assertSame([], $open);
+    }
+
+    public function test_only_the_super_admin_deletes_someone_elses_comment(): void
+    {
+        config(['authz.super_roles' => ['super-admin']]);
+        $path = '/announcements/admin/comments/7';
+        $writer = User::factory()->create();
+        $writer->assignRole('Announcements');
+        $super = User::factory()->create();
+        $super->assignRole('super-admin');
+
+        $this->assertFalse($this->allows(User::factory()->create(), 'Notifications', 'DELETE', $path));
+        $this->assertFalse($this->allows($this->userWithStoreRole('Store Manager', $this->storeA), 'Notifications', 'DELETE', $path));
+        $this->assertFalse($this->allows($writer, 'Notifications', 'DELETE', $path));
+        $this->assertTrue($this->allows($super, 'Notifications', 'DELETE', $path));
+    }
+
+    public function test_cash_supplier_and_goal_setup_each_open_only_their_own_part(): void
+    {
+        $setup = [
+            'Cash Specialist' => ['GET', '/engine/cash-settings'],
+            'Inventory Handler' => ['PUT', '/engine/supplier-schedules/3'],
+            'Sales Manager' => ['POST', '/goal-metrics'],
+        ];
+
+        foreach ($setup as $role => $_) {
+            $head = User::factory()->create();
+            $head->assignRole($role);
+            foreach ($setup as $owner => [$method, $path]) {
+                $this->assertSame($owner === $role, $this->allows($head, 'Data', $method, $path), "$role: $method $path");
+            }
+            $this->assertFalse($this->allows($head, 'Data', 'GET', '/engine/task-templates'), "$role: not the task setup");
+            $this->assertFalse($this->allows($this->userWithStoreRole($role, $this->storeA), 'Data', ...$setup[$role]), "$role at a store only");
+        }
+
+        $sales = $this->userWithStoreRole('Sales Manager', $this->storeA);
+        $this->assertTrue($this->allows($sales, 'Data', 'POST', '/stores/03795-00001/goals', ['store_id' => '03795-00001']));
+        $this->assertFalse($this->allows($sales, 'Data', 'POST', '/stores/03795-00002/goals', ['store_id' => '03795-00002']));
+    }
+
+    public function test_a_specialist_reads_a_store_without_working_it(): void
+    {
+        $specialist = $this->userWithStoreRole('Specialist', $this->storeA);
+        $atA = ['store_id' => '03795-00001', 'storeId' => '03795-00001'];
+
+        $this->assertTrue($this->allows($specialist, 'Data', 'GET', '/reports/dashboard/03795-00001/2026-12-28', $atA));
+        $this->assertTrue($this->allowsWith($specialist, 'POST', '/reports/business/sales', ['body' => ['stores' => ['03795-00001']]], 'Data'));
+        $this->assertFalse($this->allows($specialist, 'Data', 'POST', '/engine/stores/03795-00001/tasks/7/complete', $atA));
+        $this->assertFalse($this->allows($specialist, 'Operations', 'GET', '/v1/stores/03795-00001/schedule/week', $atA));
+
+        $staffing = $this->userWithStoreRole('Staffing Specialist', $this->storeA);
+        $this->assertTrue($this->allows($staffing, 'Operations', 'POST', '/v1/stores/03795-00001/shift-assignments/12/cover', $atA));
+        $this->assertFalse($this->allows($staffing, 'Operations', 'POST', '/v1/stores/03795-00002/shift-assignments/12/cover', ['storeId' => '03795-00002']));
+    }
+
     public function test_store_manager_runs_the_schedule_of_their_own_store_only(): void
     {
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
@@ -69,8 +132,8 @@ class AuthRulesSeederTest extends TestCase
     {
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
         $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
-        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
-        $head->assignRole('Scheduling Handler');
+        $head = $this->userWithStoreRole('Schedule Specialist', $this->storeA);
+        $head->assignRole('Schedule Specialist');
         $atA = ['storeId' => '03795-00001'];
 
         $this->assertTrue($this->allows($manager, 'Operations', 'POST', '/v1/stores/03795-00001/employees/7/skills/3', $atA));
@@ -92,12 +155,11 @@ class AuthRulesSeederTest extends TestCase
 
     public function test_call_offs_and_covers_are_the_managers_and_the_reasons_list_is_the_heads(): void
     {
-        // Scheduling is its own role: held per store by the worker, and also
-        // globally by the head.
-        $manager = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        // Schedule Specialist: held per store, and also globally by the head.
+        $manager = $this->userWithStoreRole('Schedule Specialist', $this->storeA);
         $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
-        $head = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
-        $head->assignRole('Scheduling Handler');
+        $head = $this->userWithStoreRole('Schedule Specialist', $this->storeA);
+        $head->assignRole('Schedule Specialist');
         $atA = ['storeId' => '03795-00001'];
         $atB = ['storeId' => '03795-00002'];
 
@@ -346,7 +408,7 @@ class AuthRulesSeederTest extends TestCase
             'QA' => ['/cleaning/calendar/feed', 'Cleaning Specialist'],
             'Maintenance' => ['/calendar/feed', 'MOS'],
             'Hiring' => ['/v1/calendar/feed', 'Hiring Specialist'],
-            'Operations' => ['/v1/calendar/feed', 'Scheduling Handler'],
+            'Operations' => ['/v1/calendar/feed', 'Schedule Specialist'],
             'Data' => ['/calendar/feed', 'Upper MGMT'],
             'Toolbox' => ['/v1/calendar/feed', 'Calendar Tasks'],
         ];
@@ -395,7 +457,7 @@ class AuthRulesSeederTest extends TestCase
     {
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
         $hiring = $this->userWithStoreRole('Hiring Manager', $this->storeA);
-        $scheduler = $this->userWithStoreRole('Scheduling Handler', $this->storeA);
+        $scheduler = $this->userWithStoreRole('Schedule Specialist', $this->storeA);
         $atA = ['store_id' => '03795-00001'];
         $atB = ['store_id' => '03795-00002'];
 
@@ -637,10 +699,10 @@ class AuthRulesSeederTest extends TestCase
 
     public function test_playback_flags_are_reported_by_screens_users_and_heard_by_hq_only(): void
     {
-        $specialist = $this->userWithStoreRole('Specialist', $this->storeA);
+        $specialist = $this->userWithStoreRole('Store Performance', $this->storeA);
         $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
-        $head = $this->userWithStoreRole('Specialist', $this->storeA);
-        $head->assignRole('Specialist');
+        $head = $this->userWithStoreRole('Store Performance', $this->storeA);
+        $head->assignRole('Store Performance');
         $store = ['storeId' => '03795-00001'];
         $stores = ['query' => ['stores' => ['03795-00001']]];
 
