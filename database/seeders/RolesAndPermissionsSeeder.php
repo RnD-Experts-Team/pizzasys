@@ -170,6 +170,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'manage schedule',
             'create workbooks',
             'view complaints',
+            'paystubs view',
         ],
         // Runs scheduling for every store, and handles and OKs the "Employee transfer" reports of
         // Perfect Day. Held per store and globally: skills and absence reasons are checked globally.
