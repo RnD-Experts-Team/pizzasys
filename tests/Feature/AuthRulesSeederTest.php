@@ -180,6 +180,23 @@ class AuthRulesSeederTest extends TestCase
         }
     }
 
+    public function test_hiring_roles_create_and_decide_requests_at_their_stores(): void
+    {
+        foreach (['Hiring Manager', 'Hiring Specialist'] as $role) {
+            $hiring = $this->userWithStoreRole($role, $this->storeA);
+
+            foreach (['hiring-requests', 'separation-requests'] as $kind) {
+                $this->assertTrue($this->allows($hiring, 'Hiring', 'POST', "/v1/stores/03795-00001/{$kind}", ['store' => '03795-00001']), "{$role} creates {$kind}");
+                $this->assertTrue($this->allows($hiring, 'Hiring', 'POST', "/v1/stores/03795-00001/{$kind}/7/decision", ['store' => '03795-00001']), "{$role} decides {$kind}");
+                $this->assertFalse($this->allows($hiring, 'Hiring', 'POST', "/v1/stores/03795-00002/{$kind}", ['store' => '03795-00002']), "{$role} creates {$kind} elsewhere");
+            }
+        }
+
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $this->assertTrue($this->allows($manager, 'Hiring', 'POST', '/v1/stores/03795-00001/hiring-requests', ['store' => '03795-00001']));
+        $this->assertFalse($this->allows($manager, 'Hiring', 'POST', '/v1/stores/03795-00001/hiring-requests/7/decision', ['store' => '03795-00001']));
+    }
+
     public function test_locked_maintenance_notes_are_mos_only(): void
     {
         $mos = $this->userWithStoreRole('MOS', $this->storeA);
