@@ -748,9 +748,20 @@ class AuthRulesSeederTest extends TestCase
         $both->storeRoles()->attach(Role::findByName('MOS')->id, ['store_id' => $this->storeB->id, 'is_active' => true]);
         $this->assertTrue($this->allowsWith($both, 'POST', "$a/equipment/5/move", $move('03795-00002')));
 
-        foreach (['/utility-providers', '/equipment-types'] as $path) {
+        // The lists behind it: a worker adds, only the head renames and deletes.
+        $head = User::factory()->create();
+        $head->assignRole('MOS');
+        foreach (['/utilities', '/utility-providers', '/equipment-types'] as $path) {
             $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', $path), "manager: $path");
-            $this->assertFalse($this->allows($mos, 'Maintenance', 'PATCH', "$path/3"), "worker renames: $path");
+            $this->assertTrue($this->allows($head, 'Maintenance', 'POST', $path), "head adds: $path");
+            $this->assertTrue($this->allowsWith($mos, 'POST', $path, ['header' => ['X-Store-Id' => '03795-00001']]), "worker adds: $path");
+        }
+        foreach (['/utilities/gas', '/utility-providers/3', '/equipment-types/3', '/equipment-groups/3'] as $path) {
+            foreach (['PATCH', 'DELETE'] as $method) {
+                $this->assertTrue($this->allows($head, 'Maintenance', $method, $path), "head: $method $path");
+                $this->assertFalse($this->allows($mos, 'Maintenance', $method, $path), "worker: $method $path");
+                $this->assertFalse($this->allows($manager, 'Maintenance', $method, $path), "manager: $method $path");
+            }
         }
     }
 
