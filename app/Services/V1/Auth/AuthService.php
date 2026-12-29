@@ -38,6 +38,11 @@ class AuthService
             throw new \Exception('Invalid credentials');
         }
 
+        // Compared with false, so nobody is locked out between deploying and migrating.
+        if ($user->active === false) {
+            throw new \Exception('Account is inactive');
+        }
+
         $tokenResult = $user->createToken('auth-token');
         $token = $tokenResult->plainTextToken;
 
@@ -62,6 +67,10 @@ class AuthService
 
     public function impersonate(User $target, User $actor, ?Request $request = null): array
     {
+        if ($target->active === false) {
+            throw new \Exception('Account is inactive');
+        }
+
         $tokenResult = $target->createToken('impersonation-token');
         $token = $tokenResult->plainTextToken;
 

@@ -52,6 +52,9 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             ['DELETE', '/media-library/media', 'scoped', ['screens media']],
             // Managers' browsers report their own Screen Project usage.
             ['POST', '/*/usage/segments', 'scoped', ['screens user', 'screens manager']],
+            // Suspected playback on a manager's mic (a song, a recording): their browser reports the
+            // flag with a short clip, under the same permission as its usage.
+            ['POST', '/*/usage/playback', 'scoped', ['screens user', 'screens manager']],
             // Self-service: the signed-in person's own segments (the live "Today" view on the
             // Screens page). The endpoint filters on the token's user only, so any signed-in user.
             ['GET', '/usage/mine', 'none'],
@@ -59,6 +62,10 @@ class ScreensAuthRulesSeeder extends AuthRuleSeeder
             // EVERY store asked for.
             ['GET', '/usage/report', 'scoped', ['screens manager'], 'roles' => ['Department Viewer']],
             ['GET', '/usage/timeline', 'scoped', ['screens manager'], 'roles' => ['Department Viewer']],
+            // The flags and their audio clips, in the monitoring report. HQ only, so unscoped: a clip
+            // is a recording of a manager's microphone, and a store's own staff must not hear it.
+            ['GET', '/usage/playback', 'none', ['screens manager']],
+            ['GET', '/usage/playback/clip', 'none', ['screens manager']],
             // "Boots on the Ground" on the store dashboards (DSPR V1, Business Reports): their
             // permission, at EVERY store asked for, so a manager sees their store's managers.
             ['GET', '/usage/boots-on-the-ground', 'scoped', ['reports view', 'business reports'], 'roles' => ['Department Viewer']],

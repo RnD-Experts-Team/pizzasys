@@ -32,6 +32,8 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/reports/non-negotiable-reports/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/go-to/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/cleaning-review/*/*', 'scoped', ['reports view']],
+            // Also opened from a store's row on Business Reports.
+            ['GET', '/reports/goer-review/*/*', 'scoped', ['reports view', 'business reports'], 'roles' => ['Department Viewer']],
             ['GET', '/reports/portioning/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/customer-service/*/*', 'scoped', ['reports view']],
             ['GET', '/reports/transfer-in-out/*/*', 'scoped', ['reports view']],
@@ -47,6 +49,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/reports/business/menu', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/orders', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/quality', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/reports/business/goer-reviews', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/debriefs', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/store-score', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/reports/business/sales-history', 'scoped', ['business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -99,7 +102,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/report-datasets/data.alta_ingredient_usage/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.alta_waste/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             // Goals follow the /stores/*/goals rows; the app-table reports follow their /reports/... rows.
-            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling'], 'allows_empty' => true],
+            ['POST', '/report-datasets/data.goals/query', 'scoped', ['keys handling', 'manage goals'], 'allows_empty' => true],
             ['POST', '/report-datasets/data.non_negotiables/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.go_to_calls/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
             ['POST', '/report-datasets/data.transfers/query', 'scoped', ['reports view'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
@@ -118,6 +121,7 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/hnr-plus/upload-csv', 'none', ['import data']],
             ['POST', '/cleaning-review/upload-csv', 'none', ['import data']],
             ['POST', '/customer-service/upload-csv', 'none', ['import data']],
+            ['POST', '/goer-reviews/upload', 'none', ['import data']],
 
             // ── Engine: key definitions (global) ─────────────────────────────
             ['GET', '/engine/keys', 'none', ['keys handling']],
@@ -138,13 +142,13 @@ class DataAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/tags', 'none', ['keys handling']],
             ['DELETE', '/tags/bulk', 'none', ['keys handling']],
             ['DELETE', '/tags/*', 'none', ['keys handling']],
-            ['GET', '/goal-metrics', 'none', ['keys handling']],
-            ['POST', '/goal-metrics', 'none', ['keys handling']],
-            ['DELETE', '/goal-metrics/*', 'none', ['keys handling']],
-            ['GET', '/stores/*/goals', 'scoped', ['keys handling']],
-            ['POST', '/stores/*/goals', 'scoped', ['keys handling']],
-            ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling']],
-            ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling']],
+            ['GET', '/goal-metrics', 'none', ['keys handling', 'manage goals']],
+            ['POST', '/goal-metrics', 'none', ['keys handling', 'manage goals']],
+            ['DELETE', '/goal-metrics/*', 'none', ['keys handling', 'manage goals']],
+            ['GET', '/stores/*/goals', 'scoped', ['keys handling', 'manage goals']],
+            ['POST', '/stores/*/goals', 'scoped', ['keys handling', 'manage goals']],
+            ['PUT', '/stores/*/goals/*', 'scoped', ['keys handling', 'manage goals']],
+            ['DELETE', '/stores/*/goals/*', 'scoped', ['keys handling', 'manage goals']],
 
             // ── Employee debriefs (written by whoever does data entry) ───────
             ['GET', '/stores/*/employee-debriefs', 'scoped', ['reports view', 'data entry'], 'roles' => ['Department Viewer']],

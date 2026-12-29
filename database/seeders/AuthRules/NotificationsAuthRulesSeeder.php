@@ -24,8 +24,20 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/*', 'none', ['manage announcements']],
             ['PUT', '/announcements/*', 'none', ['manage announcements']],
             ['DELETE', '/announcements/*', 'none', ['manage announcements']],
+            // Names of the people a "specific users" post is for (the composer, when editing).
+            ['GET', '/announcements/*/recipients', 'none', ['manage announcements']],
+            // Composer pickers for a "by role" post: roles and stores, with counts.
+            ['GET', '/announcements/audience/roles', 'none', ['manage announcements']],
+            ['GET', '/announcements/audience/stores', 'none', ['manage announcements']],
             // Files (PDF/Word/Excel) attached to a post: only writers add them.
             ['POST', '/announcements/media/document', 'none', ['manage announcements']],
+            // A post's video (chunked upload): only writers; comments never carry video.
+            ['POST', '/announcements/media/video/uploads', 'none', ['manage announcements']],
+            ['POST', '/announcements/media/video/uploads/*/chunks/*', 'none', ['manage announcements']],
+            ['DELETE', '/announcements/media/video/uploads/*', 'none', ['manage announcements']],
+            // Reports: the overview and one post's CSV (who saw, voted, answered).
+            ['GET', '/announcements/reports/overview', 'none', ['manage announcements']],
+            ['GET', '/announcements/reports/*', 'none', ['manage announcements']],
 
             // ── Announcements: the caller's own feed ─────────────────────────
             // GET /announcements/* (admin show) also matches these two paths, so
@@ -34,18 +46,42 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/announcements/unseen', 'none', [], 'priority' => 0],
             ['POST', '/announcements/mark-seen', 'none'],
 
+            // ── Announcements: reacting (any signed-in user) ─────────────────
+            // NotificationsPizza itself only lets in people the post is for (404).
+            ['POST', '/announcements/*/like', 'none'],
+            ['PUT', '/announcements/*/poll/vote', 'none'],
+            ['DELETE', '/announcements/*/poll/vote', 'none'],
+            // Refused there unless the poll shows voters to this user.
+            ['GET', '/announcements/*/poll/voters', 'none'],
+            ['PUT', '/announcements/*/question/answer', 'none'],
+
+            // ── Announcements: comments (any signed-in user) ─────────────────
+            ['GET', '/announcements/*/comments', 'none'],
+            ['POST', '/announcements/*/comments', 'none'],
+            // Your own comment only (NotificationsPizza checks); others' is the admin route below.
+            ['DELETE', '/announcements/announcement/comments/*', 'none'],
+            ['POST', '/announcements/announcement/comments/*/like', 'none'],
+            // The comment composer: @mention search, a photo, GIFs.
+            ['GET', '/announcements/mentions/users', 'none'],
+            ['POST', '/announcements/media/image', 'none'],
+            ['GET', '/announcements/media/gifs/search', 'none'],
+            ['GET', '/announcements/media/gifs/trending', 'none'],
+
             // ── Announcements: replies and comment moderation ───────────────
             // Any signed-in user reads a comment's replies.
             ['GET', '/announcements/announcement/comments/*/replies', 'none'],
-            // Deleting someone else's comment: super admin only. NotificationsPizza
-            // refuses this route when no rule matches, so it must stay listed.
-            ['DELETE', '/announcements/admin/comments/*', 'none', [], 'roles' => ['super-admin']],
+            // Deleting someone else's comment: no role holds the permission, so super admin only.
+            // NotificationsPizza refuses this route when no rule matches, so it must stay listed.
+            ['DELETE', '/announcements/admin/comments/*', 'none', ['moderate comments']],
 
             // ── Notifications: filtered to the caller ────────────────────────
             ['GET', '/notifications', 'none'],
             ['GET', '/notifications/unread', 'none'],
             ['POST', '/notifications/read-all', 'none'],
             ['POST', '/notifications/*/read', 'none'],
+            // Browser push: any signed-in user turns it on/off for their own browser.
+            ['POST', '/notifications/push-tokens', 'none'],
+            ['DELETE', '/notifications/push-tokens', 'none'],
             ['GET', '/broadcasting/auth', 'none'],
             ['POST', '/broadcasting/auth', 'none'],
         ];
