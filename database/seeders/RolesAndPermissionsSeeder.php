@@ -146,6 +146,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'manage schedule',
             'create workbooks',
             'view complaints',
+            'paystubs view',
         ],
         // Runs scheduling for every store. Held per store and globally: skills and absence reasons are checked globally.
         'Schedule Specialist' => ['view schedule', 'manage schedule', 'manage skills'],

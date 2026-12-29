@@ -48,9 +48,9 @@ class HiringAuthRulesSeeder extends AuthRuleSeeder
             // ── Hiring and separation requests ───────────────────────────────
             ['GET', '/v1/requests', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession'], 'allows_empty' => true],
             ['GET', '/v1/stores/*/requests', 'scoped', ['hiring specialist', 'hiring admin', 'reports view', 'employee obsession']],
-            ['POST', '/v1/stores/*/hiring-requests', 'scoped', ['reports view']],
+            ['POST', '/v1/stores/*/hiring-requests', 'scoped', ['reports view', 'hiring admin', 'hiring specialist']],
             ['POST', '/v1/stores/*/hiring-requests/*/decision', 'scoped', ['hiring admin', 'hiring specialist']],
-            ['POST', '/v1/stores/*/separation-requests', 'scoped', ['reports view']],
+            ['POST', '/v1/stores/*/separation-requests', 'scoped', ['reports view', 'hiring admin', 'hiring specialist']],
             ['POST', '/v1/stores/*/separation-requests/*/decision', 'scoped', ['hiring admin', 'hiring specialist']],
 
             // ── Manager dashboard and labor reports ──────────────────────────
