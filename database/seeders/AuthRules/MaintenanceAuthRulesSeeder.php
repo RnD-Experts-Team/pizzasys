@@ -172,6 +172,39 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/troubleshooting-steps/*/attachments', 'none', ['mos']],
             ['DELETE', '/troubleshooting-steps/*/attachments/*', 'none', ['mos']],
 
+            // ── Store profile ────────────────────────────────────────────────
+            // A store's providers and equipment. The MOS edits; store managers
+            // read their own stores. `*` is one segment, so the MOS-only costs
+            // path is never matched by the unit's wider read.
+            ['GET', '/stores/*/profile', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/equipment/*', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/equipment/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/equipment/*/costs', 'scoped', ['mos'], 'roles' => ['Department Viewer']],
+            ['PUT', '/stores/*/providers/*', 'scoped', ['mos']],
+            ['POST', '/stores/*/equipment', 'scoped', ['mos']],
+            ['PATCH', '/stores/*/equipment/*', 'scoped', ['mos']],
+            ['DELETE', '/stores/*/equipment/*', 'scoped', ['mos']],
+            // A move names the other store in the body's `store`: both are checked.
+            ['POST', '/stores/*/equipment/*/move', 'scoped', ['mos']],
+            ['POST', '/stores/*/equipment/*/replace', 'scoped', ['mos']],
+            ['POST', '/stores/*/equipment/*/photos', 'scoped', ['mos']],
+            ['DELETE', '/stores/*/equipment/*/photos/*', 'scoped', ['mos']],
+            // The two catalogs behind it, added to like the issue catalog.
+            ['GET', '/utilities', 'scoped', ['mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/utilities', 'scoped', ['mos'], 'allows_empty' => true],
+            ['PATCH', '/utilities/*', 'none', ['mos']],
+            ['DELETE', '/utilities/*', 'none', ['mos']],
+            ['GET', '/utility-providers', 'scoped', ['mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/utility-providers', 'scoped', ['mos'], 'allows_empty' => true],
+            ['PATCH', '/utility-providers/*', 'none', ['mos']],
+            ['DELETE', '/utility-providers/*', 'none', ['mos']],
+            ['PATCH', '/equipment-groups/*', 'none', ['mos']],
+            ['DELETE', '/equipment-groups/*', 'none', ['mos']],
+            ['GET', '/equipment-types', 'scoped', ['mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['POST', '/equipment-types', 'scoped', ['mos'], 'allows_empty' => true],
+            ['PATCH', '/equipment-types/*', 'none', ['mos']],
+            ['DELETE', '/equipment-types/*', 'none', ['mos']],
+
             // ── Technicians ──────────────────────────────────────────────────
             ['GET', '/technicians', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['GET', '/technicians/*', 'none', ['mos'], 'roles' => ['Department Viewer']],

@@ -40,7 +40,7 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/health', 'none'],
             // Unified calendar feed (shifts): store staff their own stores; the
             // scheduling head, holding the role globally, every store.
-            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Scheduling Handler']],
+            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Schedule Specialist']],
 
             // ── Week grid ────────────────────────────────────────────────────
             ['GET', '/v1/stores/*/schedule/week', 'scoped', self::READ],
@@ -72,9 +72,9 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/v1/stores/*/shift-assignments/*/cover', 'scoped', self::WRITE],
 
             // ── Absence reasons (one list for every store; edited by the head) ─
-            // Like the calendar feed: a store
+            // Read with ?stores=<store number>, like the calendar feed: a store
             // manager passes for their own store, the head (global) with none.
-            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true],
+            ['GET', '/v1/absence-reasons', 'scoped', self::READ, 'allows_empty' => true, 'sources' => ['query' => ['stores']]],
             // Unscoped, so only a global holder: the head. Workers hold the
             // department role per store only.
             ['POST', '/v1/absence-reasons', 'none', self::WRITE],
