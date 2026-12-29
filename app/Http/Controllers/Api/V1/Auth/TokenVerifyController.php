@@ -65,8 +65,8 @@ class TokenVerifyController extends Controller
 
         $subjectType = $user instanceof Employee ? 'employee' : 'user';
 
-        // Inactive employees are treated like a revoked credential.
-        if ($subjectType === 'employee' && !$user->active) {
+        // Inactive employees and users are treated like a revoked credential.
+        if ($subjectType === 'employee' ? !$user->active : $user->active === false) {
             return response()->json(['active' => false]);
         }
 
