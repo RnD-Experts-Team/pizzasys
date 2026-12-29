@@ -43,7 +43,7 @@ class OperationsAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/v1/health', 'none'],
             // Unified calendar feed (shifts): store staff their own stores; the
             // scheduling head, holding the role globally, every store.
-            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Scheduling Handler']],
+            ['GET', '/v1/calendar/feed', 'scoped', ['reports view', 'view schedule', 'manage schedule'], 'roles' => ['Schedule Specialist']],
 
             // ── Week grid ────────────────────────────────────────────────────
             ['GET', '/v1/stores/*/schedule/week', 'scoped', self::READ],
