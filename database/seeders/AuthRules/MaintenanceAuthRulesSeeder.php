@@ -180,6 +180,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/stores/*/equipment/*', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
             ['GET', '/stores/*/equipment/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
             ['GET', '/stores/*/equipment/*/costs', 'scoped', ['mos'], 'roles' => ['Department Viewer']],
+            ['POST', '/stores/*/profile', 'scoped', ['mos']],
             ['PUT', '/stores/*/providers/*', 'scoped', ['mos']],
             ['POST', '/stores/*/equipment', 'scoped', ['mos']],
             ['PATCH', '/stores/*/equipment/*', 'scoped', ['mos']],
