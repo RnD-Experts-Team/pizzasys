@@ -811,7 +811,7 @@ class AuthRulesSeederTest extends TestCase
         $this->assertTrue($this->allows($mos, 'Maintenance', 'GET', "$a/equipment/5/costs", $at('03795-00001')));
 
         $writes = [
-            ['PUT', '/providers/internet'], ['POST', '/equipment'], ['PATCH', '/equipment/5'], ['DELETE', '/equipment/5'],
+            ['POST', '/profile'], ['PUT', '/providers/internet'], ['POST', '/equipment'], ['PATCH', '/equipment/5'], ['DELETE', '/equipment/5'],
             ['POST', '/equipment/5/move'], ['POST', '/equipment/5/replace'], ['POST', '/equipment/5/photos'], ['DELETE', '/equipment/5/photos/7'],
         ];
         foreach ($writes as [$method, $path]) {
