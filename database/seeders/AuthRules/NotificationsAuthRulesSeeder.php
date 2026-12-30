@@ -54,6 +54,7 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             // Refused there unless the poll shows voters to this user.
             ['GET', '/announcements/*/poll/voters', 'none'],
             ['PUT', '/announcements/*/question/answer', 'none'],
+            ['POST', '/announcements/snooze', 'none'], // one post or the whole popup (announcement_ids)
 
             // ── Announcements: comments (any signed-in user) ─────────────────
             ['GET', '/announcements/*/comments', 'none'],
