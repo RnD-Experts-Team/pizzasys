@@ -49,11 +49,14 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             // ── Announcements: reacting (any signed-in user) ─────────────────
             // NotificationsPizza itself only lets in people the post is for (404).
             ['POST', '/announcements/*/like', 'none'],
-            ['PUT', '/announcements/*/poll/vote', 'none'],
-            ['DELETE', '/announcements/*/poll/vote', 'none'],
+            // A post has many polls and questions, each by its id.
+            ['PUT', '/announcements/*/polls/*/vote', 'none'],
+            ['DELETE', '/announcements/*/polls/*/vote', 'none'],
             // Refused there unless the poll shows voters to this user.
-            ['GET', '/announcements/*/poll/voters', 'none'],
-            ['PUT', '/announcements/*/question/answer', 'none'],
+            ['GET', '/announcements/*/polls/*/voters', 'none'],
+            ['PUT', '/announcements/*/questions/*/answer', 'none'],
+            // The others' answers: refused there unless the question shares them with this user.
+            ['GET', '/announcements/*/questions/*/answers', 'none'],
             ['POST', '/announcements/snooze', 'none'], // one post or the whole popup (announcement_ids)
 
             // ── Announcements: comments (any signed-in user) ─────────────────
@@ -85,6 +88,17 @@ class NotificationsAuthRulesSeeder extends AuthRuleSeeder
             ['DELETE', '/notifications/push-tokens', 'none'],
             ['GET', '/broadcasting/auth', 'none'],
             ['POST', '/broadcasting/auth', 'none'],
+        ];
+    }
+
+    protected function retired(): array
+    {
+        return [
+            // One poll / question per post: replaced by /polls/{poll}/... and /questions/{question}/...
+            ['PUT', '/announcements/*/poll/vote'],
+            ['DELETE', '/announcements/*/poll/vote'],
+            ['GET', '/announcements/*/poll/voters'],
+            ['PUT', '/announcements/*/question/answer'],
         ];
     }
 }
