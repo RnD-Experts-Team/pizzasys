@@ -208,6 +208,44 @@ class AuthRulesSeederTest extends TestCase
         $this->assertFalse($this->allows($manager, 'Maintenance', 'GET', "/stores/{$this->storeA->id}/tickets/5/notes/all", $path));
     }
 
+    public function test_our_technicians_work_their_trips_and_read_tickets_overview_and_storage_and_record_stock(): void
+    {
+        $technician = $this->userWithStoreRole('Maintenance Technician', $this->storeA);
+        $technician->assignRole('Maintenance Technician');
+        $manager = $this->userWithStoreRole('Store Manager', $this->storeA);
+        $b = '/stores/03795-00002';
+        $at = ['store' => '03795-00002'];
+
+        foreach ([
+            ['GET', '/my/trips'], ['GET', '/my/trips/4'], ['POST', '/my/trips/4/clock-in'], ['POST', '/my/trips/4/purchases'],
+            ['POST', '/my/trips/4/stops/2/issues/9/done'], ['GET', '/my/trips/4/parts'],
+        ] as [$method, $path]) {
+            $this->assertTrue($this->allows($technician, 'Maintenance', $method, $path), "$method $path");
+            $this->assertFalse($this->allows($manager, 'Maintenance', $method, $path), "manager: $method $path");
+        }
+
+        foreach (["$b/tickets", "$b/tickets/5/issues/9", "$b/tickets/5/notes"] as $path) {
+            $this->assertTrue($this->allows($technician, 'Maintenance', 'GET', $path, $at), $path);
+        }
+        foreach (['/tickets', '/maintenance-analytics/overview', '/parts', '/part-categories', '/stock-balances', '/stock-movements', '/storage-locations', '/stock-counts', '/stock-held', '/ticket-issues'] as $path) {
+            $this->assertTrue($this->allows($technician, 'Maintenance', 'GET', $path), $path);
+        }
+
+        // The other analytics, the locked notes, the office's trips, technicians and payments.
+        foreach (['/maintenance-analytics/finances', '/maintenance-analytics/issues', '/trips', '/technicians', '/technician-analytics', '/payments'] as $path) {
+            $this->assertFalse($this->allows($technician, 'Maintenance', 'GET', $path), $path);
+        }
+        $this->assertFalse($this->allows($technician, 'Maintenance', 'GET', "$b/tickets/5/notes/all", $at));
+
+        // Every write the service has, except on their own trips: only recording stock.
+        // Editing or undoing an entry stays the office's.
+        $open = AuthRule::where('service', 'Maintenance')->where('is_active', true)->where('method', '!=', 'GET')->get()
+            ->reject(fn ($rule) => str_starts_with($rule->path_dsl, '/my/trips/'))
+            ->filter(fn ($rule) => $this->allows($technician, 'Maintenance', $rule->method, str_replace('*', '03795-00002', $rule->path_dsl), $at))
+            ->map(fn ($rule) => "{$rule->method} {$rule->path_dsl}")->values()->all();
+        $this->assertSame(['POST /stock-movements'], $open);
+    }
+
     public function test_announcements_are_a_global_permission_and_the_feed_is_open(): void
     {
         $admin = User::factory()->create();
