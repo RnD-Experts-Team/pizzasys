@@ -98,6 +98,8 @@ class RolesAndPermissionsSeeder extends Seeder
         // at the stores where a role grants it; the head holds the role globally too. Added 2026-12-08.
         'screens media',
         'mos',
+        // Working the maintenance trips booked for one, signed in (our own technicians). Added 2026-12-31.
+        'own trips',
         'inventory handling',
 
         // Operations (scheduling, employee skills)
@@ -197,6 +199,12 @@ class RolesAndPermissionsSeeder extends Seeder
         // (`roles` in the AuthRules seeders), never on a write; assign it globally, with
         // no store rows needed. The permissions serve the dashboard's own page checks.
         'Department Viewer' => ['business reports', 'view complaints'],
+        // Our own maintenance technicians: their trips, and every store's tickets, the analytics
+        // overview and the storage read-only (named on those read rules, like Department Viewer),
+        // plus recording stock movements, which Maintenance always saves under their own name.
+        // Assign it globally AND at every store: the store rows only fill the store lists.
+        // Then put the account's email on the technician in Maintenance.
+        'Maintenance Technician' => ['own trips'],
     ];
 
     public function run(): void
