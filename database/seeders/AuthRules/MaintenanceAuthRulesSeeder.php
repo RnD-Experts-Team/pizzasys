@@ -6,6 +6,9 @@ namespace Database\Seeders\AuthRules;
  * MaintenancePizza. The MOS operates everything; store managers (`reports view`
  * through their store role) raise tickets and read their own stores; the Department
  * Viewer (global role, `roles` on every read rule) reads everything and writes nothing.
+ * The Maintenance Technician (global role, our own technicians) reads tickets, the
+ * analytics overview and the storage, records stock movements (always saved as theirs),
+ * and works the trips booked for them.
  */
 class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
 {
@@ -22,12 +25,12 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             // head (MOS held as a global role) and super admins only; anyone
             // else, even holding `mos` or `reports view` globally, names their
             // stores and gets those.
-            ['GET', '/tickets', 'scoped', ['mos', 'reports view'], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets', 'scoped', ['mos', 'reports view'], 'roles' => ['MOS', 'Department Viewer', 'Maintenance Technician']],
             ['POST', '/tickets', 'none', ['reports view', 'mos']],
-            ['GET', '/tickets/analytics', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets/analytics', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer', 'Maintenance Technician']],
             // Unified calendar feed: every store checked (policy all).
             ['GET', '/calendar/feed', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
-            ['GET', '/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer']],
+            ['GET', '/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['MOS', 'Department Viewer', 'Maintenance Technician']],
             // Technician coverage is the MOS head's view, not a store's: matched before
             // the store-readable wildcard below. Money is too, and Business Reports
             // also shows it: with stores it is checked per store; without, the global
@@ -36,11 +39,11 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['GET', '/maintenance-analytics/coverage', 'none', ['mos'], 'priority' => 0, 'roles' => ['Department Viewer']],
             // The issues reported and what they cost: money, so the same audience as finances.
             ['GET', '/maintenance-analytics/issues', 'scoped', ['mos', 'business reports'], 'allows_empty' => true, 'priority' => 0, 'roles' => ['Department Viewer']],
-            ['GET', '/maintenance-analytics/*', 'scoped', ['reports view', 'mos', 'business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/tickets', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/maintenance-analytics/*', 'scoped', ['reports view', 'mos', 'business reports'], 'allows_empty' => true, 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/stores/*/tickets', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/stores/*/tickets', 'scoped', ['reports view', 'mos']],
-            ['GET', '/stores/*/tickets/analytics', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/issues/*/history', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/tickets/analytics', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/stores/*/issues/*/history', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             // "This fixed it": troubleshooting solved it, no ticket -- logged
             // by whoever would have raised the ticket.
             ['POST', '/stores/*/troubleshooting-fixes', 'scoped', ['reports view', 'mos']],
@@ -52,7 +55,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stores/*/tickets/*/attachments', 'scoped', ['mos']],
 
             // Notes. `notes` leaves locked notes out; `notes/all` includes them and is MOS only.
-            ['GET', '/stores/*/tickets/*/notes', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/tickets/*/notes', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['GET', '/stores/*/tickets/*/notes/all', 'scoped', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/stores/*/tickets/*/notes', 'scoped', ['mos']],
             ['PATCH', '/stores/*/tickets/*/notes/*/privacy', 'scoped', ['mos']],
@@ -65,8 +68,8 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/stores/*/attachments', 'scoped', ['mos']],
 
             // ── Ticket issues ────────────────────────────────────────────────
-            ['GET', '/stores/*/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
-            ['GET', '/stores/*/tickets/*/issues/*', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stores/*/tickets/*/issues', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/stores/*/tickets/*/issues/*', 'scoped', ['reports view', 'mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['PATCH', '/stores/*/tickets/*/issues/*', 'scoped', ['mos']],
             ['POST', '/stores/*/tickets/*/issues/*/cancel', 'scoped', ['mos']],
 
@@ -115,13 +118,13 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/tickets/*/cancel', 'none', ['mos']],
             ['POST', '/tickets/*/final-note', 'none', ['mos']],
             ['POST', '/tickets/*/attachments', 'none', ['mos']],
-            ['GET', '/tickets/*/notes', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/tickets/*/notes', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['GET', '/tickets/*/notes/all', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/tickets/*/notes', 'none', ['mos']],
             ['PATCH', '/tickets/*/notes/*/privacy', 'none', ['mos']],
             ['POST', '/tickets/*/notes/*/edit', 'none', ['mos']],
             ['POST', '/tickets/*/attachments/*/edit', 'none', ['mos']],
-            ['GET', '/tickets/*/issues/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/tickets/*/issues/*', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['PATCH', '/tickets/*/issues/*', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/cancel', 'none', ['mos']],
             ['POST', '/tickets/*/issues/*/review', 'none', ['mos']],
@@ -152,7 +155,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/tickets/*/warranties/*/attachments', 'none', ['mos']],
 
             // ── Issue catalog and troubleshooting guides ─────────────────────
-            ['GET', '/issues', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['GET', '/issues', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/issues', 'scoped', ['mos'], 'allows_empty' => true],
             ['PATCH', '/issues/*', 'none', ['mos']],
             ['DELETE', '/issues/*', 'none', ['mos']],
@@ -162,8 +165,8 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             // Guides are read by store staff before they raise a ticket.
             // Store managers (`reports view`) and MOS workers at their stores.
             // The MOS head reads without one.
-            ['GET', '/troubleshooting-guides', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
-            ['GET', '/issues/*/troubleshooting', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer']],
+            ['GET', '/troubleshooting-guides', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/issues/*/troubleshooting', 'scoped', ['reports view', 'mos'], 'allows_empty' => true, 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/issues/*/troubleshooting-guides', 'none', ['mos']],
             ['PUT', '/troubleshooting-guides/*', 'none', ['mos']],
             ['DELETE', '/troubleshooting-guides/*', 'none', ['mos']],
@@ -236,26 +239,32 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['DELETE', '/payment-methods/*', 'none', ['mos']],
 
             // ── Parts and stock ──────────────────────────────────────────────
-            ['GET', '/parts', 'none', ['mos'], 'roles' => ['Department Viewer']],
-            ['GET', '/parts/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/parts', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/parts/*', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/parts', 'none', ['mos']],
             ['PATCH', '/parts/*', 'none', ['mos']],
             ['DELETE', '/parts/*', 'none', ['mos']],
             ['POST', '/parts/*/restore', 'none', ['mos']],
             ['POST', '/parts/*/notes', 'none', ['mos']],
             ['POST', '/parts/*/attachments', 'none', ['mos']],
-            ['GET', '/parts/*/price-history', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/parts/*/price-history', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             // Serial-numbered units of a part, and correcting one.
-            ['GET', '/parts/*/units', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/parts/*/units', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['PATCH', '/part-units/*', 'none', ['mos']],
 
-            ['GET', '/storage-locations', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            // What parts are used for: how the storage is grouped.
+            ['GET', '/part-categories', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['POST', '/part-categories', 'none', ['mos']],
+            ['PATCH', '/part-categories/*', 'none', ['mos']],
+            ['DELETE', '/part-categories/*', 'none', ['mos']],
+
+            ['GET', '/storage-locations', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/storage-locations', 'none', ['mos']],
             ['DELETE', '/storage-locations/*', 'none', ['mos']],
             ['POST', '/storage-locations/*/restore', 'none', ['mos']],
             ['POST', '/storage-locations/*/notes', 'none', ['mos']],
             ['POST', '/storage-locations/*/attachments', 'none', ['mos']],
-            ['GET', '/storage-locations/*/place-levels', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/storage-locations/*/place-levels', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/storage-locations/*/place-levels', 'none', ['mos']],
             ['PATCH', '/storage-locations/*/place-levels/*', 'none', ['mos']],
             ['DELETE', '/storage-locations/*/place-levels/*', 'none', ['mos']],
@@ -263,20 +272,22 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['PATCH', '/storage-locations/*/place-levels/*/values/*', 'none', ['mos']],
             ['DELETE', '/storage-locations/*/place-levels/*/values/*', 'none', ['mos']],
 
-            ['GET', '/stock-movements', 'none', ['mos'], 'roles' => ['Department Viewer']],
-            ['POST', '/stock-movements', 'none', ['mos']],
-            ['GET', '/stock-movements/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            // What each technician has with him: taken, not yet used or brought back.
+            ['GET', '/stock-held', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['GET', '/stock-movements', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
+            ['POST', '/stock-movements', 'none', ['mos'], 'roles' => ['Maintenance Technician']],
+            ['GET', '/stock-movements/*', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/stock-movements/*/mistaken', 'none', ['mos']],
             // Edit = mark the old one mistaken + record the new version in its place.
             ['POST', '/stock-movements/*/edit', 'none', ['mos']],
             ['POST', '/stock-movements/*/notes', 'none', ['mos']],
             ['POST', '/stock-movements/*/attachments', 'none', ['mos']],
-            ['GET', '/stock-balances', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stock-balances', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['PUT', '/stock-balances/*/place', 'none', ['mos']],
             // Stock counts: a sheet of expected vs counted, applied as one correction.
-            ['GET', '/stock-counts', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stock-counts', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['POST', '/stock-counts', 'none', ['mos']],
-            ['GET', '/stock-counts/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/stock-counts/*', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['PATCH', '/stock-counts/*', 'none', ['mos']],
             ['POST', '/stock-counts/*/apply', 'none', ['mos']],
             ['DELETE', '/stock-counts/*', 'none', ['mos']],
@@ -291,6 +302,25 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/suppliers/*/restore', 'none', ['mos']],
             ['POST', '/suppliers/*/notes', 'none', ['mos']],
             ['POST', '/suppliers/*/attachments', 'none', ['mos']],
+
+            // ── My trips (our own technicians, signed in) ────────────────────
+            // The same actions as the trip link. Maintenance opens only trips of the
+            // technician the account is linked to, so any holder reaches their own.
+            ['GET', '/my/trips', 'none', ['own trips']],
+            ['GET', '/my/trips/*', 'none', ['own trips']],
+            ['GET', '/my/trips/*/suppliers', 'none', ['own trips']],
+            ['GET', '/my/trips/*/parts', 'none', ['own trips']],
+            ['POST', '/my/trips/*/clock-in', 'none', ['own trips']],
+            ['POST', '/my/trips/*/clock-out', 'none', ['own trips']],
+            ['POST', '/my/trips/*/events', 'none', ['own trips']],
+            ['POST', '/my/trips/*/notes', 'none', ['own trips']],
+            ['POST', '/my/trips/*/purchases', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops/*/arrive', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops/*/leave', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops/*/not-done', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops/*/issues/*/done', 'none', ['own trips']],
+            ['POST', '/my/trips/*/stops/*/issues/*/not-done', 'none', ['own trips']],
 
             // ── Trips (technician clocking) ──────────────────────────────────
             // The specialist's side. The technician's side is the signed trip
@@ -323,7 +353,7 @@ class MaintenanceAuthRulesSeeder extends AuthRuleSeeder
             ['POST', '/payments', 'none', ['mos']],
             // Pickers: the issues a payment line or a stock movement is for, and
             // the inspections an Inspection line can pay.
-            ['GET', '/ticket-issues', 'none', ['mos'], 'roles' => ['Department Viewer']],
+            ['GET', '/ticket-issues', 'none', ['mos'], 'roles' => ['Department Viewer', 'Maintenance Technician']],
             ['GET', '/issue-inspections', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['GET', '/payments/*', 'none', ['mos'], 'roles' => ['Department Viewer']],
             ['POST', '/payments/*/edit', 'none', ['mos']],
